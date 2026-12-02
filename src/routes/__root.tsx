@@ -55,7 +55,9 @@ function RootLayout() {
             display: 'flex',
             flexDirection: 'column',
             paddingRight: 'var(--pl-panel-w, 0px)',
-            transition: 'padding-right 0.2s',
+            // --pl-panel-transition-dur is set to '0s' by Chat.tsx while the
+            // resize handle is being dragged so the content tracks instantly.
+            transition: 'padding-right var(--pl-panel-transition-dur, 0.2s)',
           }}
         >
           <Outlet />

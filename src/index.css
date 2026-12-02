@@ -3,16 +3,18 @@
 @import "tailwindcss";
 
 :root {
-  --bg:      #f1f6f9;
-  --surface: #ffffff;
-  --ink:     #0f2436;
-  --muted:   #577085;
-  --line:    #d3dee7;
-  --balance: #1f5fb8;
-  --draw:    #0a8aa6;
-  --contrib: #5b8fd9;
-  --warn:    #c23b3b;
-  --font:    "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg:             #f1f6f9;
+  --surface:        #ffffff;
+  --ink:            #0f2436;
+  --muted:          #577085;
+  --line:           #d3dee7;
+  --balance:        #1f5fb8;
+  --draw:           #0a8aa6;
+  --contrib:        #5b8fd9;
+  --warn:           #c23b3b;
+  --font:           "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Shared layout tokens */
+  --pl-header-h:    52px;
 }
 
 @media (prefers-color-scheme: dark) {

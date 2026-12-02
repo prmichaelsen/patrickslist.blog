@@ -32,11 +32,18 @@ describe('computeModalPosition', () => {
 
 describe('lockBodyScroll', () => {
   beforeEach(() => {
-    // Reset body styles before each test.
+    // Reset body and html styles before each test.
+    document.documentElement.style.overflow = ''
     document.body.style.position = ''
     document.body.style.top      = ''
     document.body.style.width    = ''
     document.body.style.overflow = ''
+  })
+
+  it('sets overflow:hidden on documentElement (html)', () => {
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+    lockBodyScroll()
+    expect(document.documentElement.style.overflow).toBe('hidden')
   })
 
   it('sets position:fixed on body', () => {
@@ -51,7 +58,7 @@ describe('lockBodyScroll', () => {
     expect(document.body.style.top).toBe('-300px')
   })
 
-  it('sets width:100% and overflow:hidden', () => {
+  it('sets width:100% and overflow:hidden on body', () => {
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
     lockBodyScroll()
     expect(document.body.style.width).toBe('100%')
@@ -67,13 +74,21 @@ describe('lockBodyScroll', () => {
 
 describe('unlockBodyScroll', () => {
   beforeEach(() => {
+    document.documentElement.style.overflow = 'hidden'
     document.body.style.position = 'fixed'
     document.body.style.top      = '-300px'
     document.body.style.width    = '100%'
     document.body.style.overflow = 'hidden'
   })
 
-  it('clears position, top, width, overflow', () => {
+  it('clears overflow on documentElement (html)', () => {
+    const scrollTo = vi.fn()
+    Object.defineProperty(window, 'scrollTo', { value: scrollTo, configurable: true })
+    unlockBodyScroll(300)
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  it('clears position, top, width, overflow on body', () => {
     const scrollTo = vi.fn()
     Object.defineProperty(window, 'scrollTo', { value: scrollTo, configurable: true })
     unlockBodyScroll(300)
@@ -99,11 +114,11 @@ describe('unlockBodyScroll', () => {
 })
 
 // ── visualViewport integration ────────────────────────────────────────────────
-// Verifies the handler pattern used in Modal.tsx: when visualViewport fires
-// a resize event with new height/offsetTop, computeModalPosition returns the
-// correct dimensions, and listening/cleanup works without throwing.
+// Modal.tsx now uses the --vvh CSS-variable approach (not computeModalPosition).
+// These tests verify the computeModalPosition helper in isolation, which is
+// still exported for backward compatibility.
 
-describe('visualViewport resize handler', () => {
+describe('visualViewport resize handler (computeModalPosition, legacy)', () => {
   it('computes correct position after simulated keyboard-open resize', () => {
     const fakeVV = {
       offsetTop: 0,
@@ -112,7 +127,6 @@ describe('visualViewport resize handler', () => {
       removeEventListener: vi.fn(),
     }
 
-    // Simulate what Modal.tsx's useEffect does on a 'resize' event.
     const positions: Array<{ top: number; height: number }> = []
     function update() {
       positions.push(computeModalPosition({ offsetTop: fakeVV.offsetTop, height: fakeVV.height }))

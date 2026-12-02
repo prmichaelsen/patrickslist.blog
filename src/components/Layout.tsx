@@ -15,7 +15,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           maxWidth: '720px',
           margin: '0 auto',
           padding: '0 16px',
-          height: '52px',
+          height: 'var(--pl-header-h, 52px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',

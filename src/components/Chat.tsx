@@ -4,16 +4,16 @@
 // Requires id="page-root" on the main content wrapper (for inert management).
 //
 // Desktop (>=1024px):
-//   Default: docked right panel (380px), always visible.
+//   Default: docked right panel (380px default, resizable 320–640px),
+//   always visible.
 //   Collapsed: labeled pill at bottom-right.
-//   State persisted in localStorage key 'askpat:desktop-docked'.
+//   Width and docked state persisted in localStorage.
 //   Sets --pl-panel-w CSS variable so layout can account for the panel.
+//   Drag handle on the left edge resizes the panel.
 //
 // Mobile (<1024px):
 //   Round floating button opens a full-screen Modal.
-//   iOS keyboard fix: Modal uses visualViewport sizing (see Modal.tsx).
-//   Scroll lock uses position:fixed technique so iOS Safari background
-//   stays frozen and cannot be scrolled from under the modal.
+//   iOS keyboard fix: Modal owns scroll-lock + --vvh (see Modal.tsx).
 
 import React, {
   useState,
@@ -25,12 +25,50 @@ import React, {
 import { MessageCircle, ChevronDown, ChevronRight, X, Send } from 'lucide-react'
 import { Modal } from './Modal'
 import type { Recommendation } from '~/utils/types'
-import { lockBodyScroll, unlockBodyScroll } from '~/utils/modal-lock'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const DESKTOP_BP  = 1024
-const LS_DESK_KEY = 'askpat:desktop-docked'
+const DESKTOP_BP      = 1024
+const LS_DESK_KEY     = 'askpat:desktop-docked'
+const LS_PANEL_W_KEY  = 'askpat:panel-w'
+const PANEL_MIN_W     = 320
+const PANEL_MAX_W     = 640
+const PANEL_DEFAULT_W = 380
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function readDeskDocked(): boolean {
+  try {
+    const v = localStorage.getItem(LS_DESK_KEY)
+    return v !== null ? v !== 'false' : true
+  } catch {
+    return true
+  }
+}
+
+function saveDeskDocked(v: boolean) {
+  try { localStorage.setItem(LS_DESK_KEY, String(v)) } catch {}
+}
+
+function readPanelW(): number {
+  try {
+    const v = localStorage.getItem(LS_PANEL_W_KEY)
+    if (v === null) return PANEL_DEFAULT_W
+    const n = parseInt(v, 10)
+    return isNaN(n) ? PANEL_DEFAULT_W
+      : Math.max(PANEL_MIN_W, Math.min(PANEL_MAX_W, n))
+  } catch {
+    return PANEL_DEFAULT_W
+  }
+}
+
+function savePanelW(w: number) {
+  try { localStorage.setItem(LS_PANEL_W_KEY, String(w)) } catch {}
+}
+
+function panelMaxW(): number {
+  return Math.min(PANEL_MAX_W, Math.floor(window.innerWidth * 0.5))
+}
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -68,44 +106,21 @@ function loadMessages(): Message[] {
 }
 
 function saveMessages(msgs: Message[]) {
-  try {
-    localStorage.setItem(STORAGE_MESSAGES, JSON.stringify(msgs))
-  } catch {}
+  try { localStorage.setItem(STORAGE_MESSAGES, JSON.stringify(msgs)) } catch {}
 }
 
 function loadSession(): string | null {
-  try {
-    return localStorage.getItem(STORAGE_SESSION)
-  } catch {
-    return null
-  }
+  try { return localStorage.getItem(STORAGE_SESSION) } catch { return null }
 }
 
 function saveSession(id: string) {
-  try {
-    localStorage.setItem(STORAGE_SESSION, id)
-  } catch {}
+  try { localStorage.setItem(STORAGE_SESSION, id) } catch {}
 }
 
 function clearStorage() {
   try {
     localStorage.removeItem(STORAGE_MESSAGES)
     localStorage.removeItem(STORAGE_SESSION)
-  } catch {}
-}
-
-function readDeskDocked(): boolean {
-  try {
-    const v = localStorage.getItem(LS_DESK_KEY)
-    return v !== null ? v !== 'false' : true
-  } catch {
-    return true
-  }
-}
-
-function saveDeskDocked(v: boolean) {
-  try {
-    localStorage.setItem(LS_DESK_KEY, String(v))
   } catch {}
 }
 
@@ -137,10 +152,10 @@ function renderTextWithRefs(
 ): React.ReactNode[] {
   if (!refs || refs.length === 0) return renderSpans(text)
 
-  const sorted = [...refs].sort((a, b) => b.name.length - a.name.length)
+  const sorted  = [...refs].sort((a, b) => b.name.length - a.name.length)
   const pattern = sorted.map(r => escapeRe(r.name)).join('|')
-  const regex = new RegExp(`(${pattern})`)
-  const parts = text.split(regex)
+  const regex   = new RegExp(`(${pattern})`)
+  const parts   = text.split(regex)
 
   const nodes: React.ReactNode[] = []
   parts.forEach((part, i) => {
@@ -152,14 +167,14 @@ function renderTextWithRefs(
           key={`ref-${i}`}
           onClick={() => onRecClick(ref.slug, ref.name)}
           style={{
-            color: 'var(--balance)',
+            color:          'var(--balance)',
             textDecoration: 'underline',
-            background: 'none',
-            border: 'none',
-            padding: 0,
-            font: 'inherit',
-            cursor: 'pointer',
-            display: 'inline',
+            background:     'none',
+            border:         'none',
+            padding:        0,
+            font:           'inherit',
+            cursor:         'pointer',
+            display:        'inline',
           }}
           aria-label={`Open ${ref.name} details`}
         >
@@ -184,7 +199,6 @@ function RecDetailContent({
 }) {
   const rec = data.rec
 
-  // "Open in Google Maps" link
   const mapsQuery = rec?.address
     ? encodeURIComponent(`${data.name}, ${rec.address}`)
     : encodeURIComponent(`${data.name} Tempe AZ`)
@@ -194,24 +208,24 @@ function RecDetailContent({
     <>
       {/* Header */}
       <div style={{
-        display: 'flex',
-        alignItems: 'center',
+        display:        'flex',
+        alignItems:     'center',
         justifyContent: 'space-between',
-        padding: '0 16px',
-        height: '52px',
-        flexShrink: 0,
-        borderBottom: '1px solid var(--line)',
-        gap: '8px',
+        padding:        '0 16px',
+        height:         'var(--pl-header-h, 52px)',
+        flexShrink:     0,
+        borderBottom:   '1px solid var(--line)',
+        gap:            '8px',
       }}>
         <span
           id="rec-detail-title"
           style={{
-            fontWeight: 700,
-            fontSize: '1rem',
-            color: 'var(--ink)',
-            overflow: 'hidden',
+            fontWeight:   700,
+            fontSize:     '1rem',
+            color:        'var(--ink)',
+            overflow:     'hidden',
             textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
+            whiteSpace:   'nowrap',
           }}
         >
           {data.name}
@@ -220,17 +234,17 @@ function RecDetailContent({
           onClick={onClose}
           aria-label="Close"
           style={{
-            flexShrink: 0,
-            width: '44px',
-            height: '44px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            color: 'var(--muted)',
-            borderRadius: '8px',
+            flexShrink:      0,
+            width:           '44px',
+            height:          '44px',
+            display:         'flex',
+            alignItems:      'center',
+            justifyContent:  'center',
+            background:      'none',
+            border:          'none',
+            cursor:          'pointer',
+            color:           'var(--muted)',
+            borderRadius:    '8px',
           }}
         >
           <X size={20} />
@@ -250,7 +264,6 @@ function RecDetailContent({
 
         {rec && !data.loading && (
           <>
-            {/* Description */}
             {rec.body_md && rec.body_md.trim() && (
               <div style={{ marginBottom: '16px' }}>
                 {rec.body_md.split(/\n\n+/).map(p => p.trim()).filter(Boolean).map((para, i) => (
@@ -261,15 +274,14 @@ function RecDetailContent({
               </div>
             )}
 
-            {/* Address */}
             {rec.address && (
               <div style={{
-                display: 'flex',
-                gap: '6px',
-                alignItems: 'flex-start',
+                display:      'flex',
+                gap:          '6px',
+                alignItems:   'flex-start',
                 marginBottom: '12px',
-                fontSize: '0.875rem',
-                color: 'var(--muted)',
+                fontSize:     '0.875rem',
+                color:        'var(--muted)',
               }}>
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }}>
                   <path d="M7 1C4.79 1 3 2.79 3 5c0 3.5 4 8 4 8s4-4.5 4-8c0-2.21-1.79-4-4-4z" stroke="currentColor" strokeWidth="1.2" fill="none"/>
@@ -279,7 +291,6 @@ function RecDetailContent({
               </div>
             )}
 
-            {/* Open in Maps */}
             <a
               href={mapsUrl}
               target="_blank"
@@ -332,7 +343,7 @@ function ChatContent({
   /** True when rendered as the desktop right panel (changes collapse icon). */
   isDesktopPanel?: boolean
 }) {
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const bottomRef   = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   // Scroll to bottom on new messages
@@ -362,13 +373,13 @@ function ChatContent({
     <>
       {/* Header */}
       <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        padding: '0 8px 0 16px',
-        height: '52px',
-        flexShrink: 0,
-        borderBottom: '1px solid var(--line)',
-        gap: '8px',
+        display:        'flex',
+        alignItems:     'center',
+        padding:        '0 8px 0 16px',
+        height:         'var(--pl-header-h, 52px)',
+        flexShrink:     0,
+        borderBottom:   '1px solid var(--line)',
+        gap:            '8px',
       }}>
         <span style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--ink)', flex: 1 }}>
           Ask Pat
@@ -377,13 +388,13 @@ function ChatContent({
           <button
             onClick={onNewChat}
             style={{
-              padding: '4px 10px',
-              fontSize: '0.75rem',
-              color: 'var(--muted)',
-              background: 'none',
-              border: '1px solid var(--line)',
+              padding:      '4px 10px',
+              fontSize:     '0.75rem',
+              color:        'var(--muted)',
+              background:   'none',
+              border:       '1px solid var(--line)',
               borderRadius: '6px',
-              cursor: 'pointer',
+              cursor:       'pointer',
             }}
           >
             New chat
@@ -393,34 +404,35 @@ function ChatContent({
           onClick={onClose}
           aria-label="Collapse chat"
           style={{
-            width: '44px',
-            height: '44px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            color: 'var(--muted)',
-            flexShrink: 0,
+            width:           '44px',
+            height:          '44px',
+            display:         'flex',
+            alignItems:      'center',
+            justifyContent:  'center',
+            background:      'none',
+            border:          'none',
+            cursor:          'pointer',
+            color:           'var(--muted)',
+            flexShrink:      0,
           }}
         >
           {isDesktopPanel ? <ChevronRight size={22} /> : <ChevronDown size={22} />}
         </button>
       </div>
 
-      {/* Messages — scrollable, with overscroll-behavior contain to
-          prevent the scroll from leaking to the page on iOS */}
+      {/* Messages — scrollable, overscroll-behavior contain prevents scroll
+          leaking to the page on iOS */}
       <div
         style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '16px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '10px',
-          WebkitOverflowScrolling: 'touch',
-          overscrollBehavior: 'contain',
+          flex:                     1,
+          overflowY:                'auto',
+          minHeight:                0,
+          padding:                  '16px',
+          display:                  'flex',
+          flexDirection:            'column',
+          gap:                      '10px',
+          WebkitOverflowScrolling:  'touch',
+          overscrollBehavior:       'contain',
         }}
       >
         {messages.length === 0 && !loading && (
@@ -431,14 +443,14 @@ function ChatContent({
         {messages.map((msg, i) => (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
             <div style={{
-              maxWidth: '85%',
-              background: msg.role === 'user' ? 'var(--balance)' : 'var(--surface)',
-              color: msg.role === 'user' ? '#fff' : 'var(--ink)',
+              maxWidth:     '85%',
+              background:   msg.role === 'user' ? 'var(--balance)' : 'var(--surface)',
+              color:        msg.role === 'user' ? '#fff' : 'var(--ink)',
               borderRadius: msg.role === 'user' ? '14px 14px 2px 14px' : '14px 14px 14px 2px',
-              padding: '8px 12px',
-              fontSize: '0.9rem',
-              lineHeight: 1.5,
-              border: msg.role === 'assistant' ? '1px solid var(--line)' : 'none',
+              padding:      '8px 12px',
+              fontSize:     '0.9rem',
+              lineHeight:   1.5,
+              border:       msg.role === 'assistant' ? '1px solid var(--line)' : 'none',
             }}>
               {msg.role === 'assistant'
                 ? renderTextWithRefs(msg.text, msg.refs, onRecClick)
@@ -452,14 +464,14 @@ function ChatContent({
                     key={ref.slug}
                     onClick={() => onRecClick(ref.slug, ref.name)}
                     style={{
-                      padding: '4px 12px',
+                      padding:      '4px 12px',
                       borderRadius: '99px',
-                      border: '1px solid var(--balance)',
-                      background: 'transparent',
-                      color: 'var(--balance)',
-                      fontSize: '0.78rem',
-                      fontWeight: 500,
-                      cursor: 'pointer',
+                      border:       '1px solid var(--balance)',
+                      background:   'transparent',
+                      color:        'var(--balance)',
+                      fontSize:     '0.78rem',
+                      fontWeight:   500,
+                      cursor:       'pointer',
                     }}
                   >
                     {ref.name}
@@ -471,13 +483,13 @@ function ChatContent({
         ))}
         {loading && (
           <div style={{
-            alignSelf: 'flex-start',
-            background: 'var(--surface)',
-            border: '1px solid var(--line)',
+            alignSelf:    'flex-start',
+            background:   'var(--surface)',
+            border:       '1px solid var(--line)',
             borderRadius: '14px 14px 14px 2px',
-            padding: '8px 12px',
-            fontSize: '0.9rem',
-            color: 'var(--muted)',
+            padding:      '8px 12px',
+            fontSize:     '0.9rem',
+            color:        'var(--muted)',
           }}>
             Thinking…
           </div>
@@ -490,16 +502,15 @@ function ChatContent({
         <div ref={bottomRef} />
       </div>
 
-      {/* Composer — always pinned at the bottom, sits right above the
-          keyboard on iOS thanks to visualViewport in Modal.tsx */}
+      {/* Composer — flex-none, pinned at the bottom */}
       <div
         style={{
-          flexShrink: 0,
-          borderTop: '1px solid var(--line)',
-          display: 'flex',
-          gap: '8px',
-          padding: '10px 12px',
-          alignItems: 'flex-end',
+          flexShrink:  0,
+          borderTop:   '1px solid var(--line)',
+          display:     'flex',
+          gap:         '8px',
+          padding:     '10px 12px',
+          alignItems:  'flex-end',
           paddingBottom: `max(10px, env(safe-area-inset-bottom, 10px))`,
         }}
       >
@@ -513,23 +524,23 @@ function ChatContent({
           disabled={loading}
           aria-label="Chat message"
           style={{
-            flex: 1,
-            resize: 'none',
-            border: '1px solid var(--line)',
-            borderRadius: '8px',
-            padding: '8px 12px',
-            fontSize: '16px',
-            background: 'var(--surface)',
-            color: 'var(--ink)',
-            lineHeight: 1.4,
-            minHeight: '40px',
-            maxHeight: '120px',
-            overflowY: 'auto',
-            outline: 'none',
-            fontFamily: 'inherit',
+            flex:        1,
+            resize:      'none',
+            border:      '1px solid var(--line)',
+            borderRadius:'8px',
+            padding:     '8px 12px',
+            fontSize:    '16px',
+            background:  'var(--surface)',
+            color:       'var(--ink)',
+            lineHeight:  1.4,
+            minHeight:   '40px',
+            maxHeight:   '120px',
+            overflowY:   'auto',
+            outline:     'none',
+            fontFamily:  'inherit',
           }}
           onFocus={e => (e.target.style.borderColor = 'var(--balance)')}
-          onBlur={e => (e.target.style.borderColor = 'var(--line)')}
+          onBlur={e  => (e.target.style.borderColor = 'var(--line)')}
         />
         <button
           onClick={() => {
@@ -539,18 +550,18 @@ function ChatContent({
           disabled={!input.trim() || loading}
           aria-label="Send"
           style={{
-            height: '40px',
-            width: '40px',
-            flexShrink: 0,
-            background: input.trim() && !loading ? 'var(--balance)' : 'var(--line)',
-            border: 'none',
-            borderRadius: '8px',
-            cursor: input.trim() && !loading ? 'pointer' : 'default',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#fff',
-            transition: 'background 0.15s',
+            height:          '40px',
+            width:           '40px',
+            flexShrink:      0,
+            background:      input.trim() && !loading ? 'var(--balance)' : 'var(--line)',
+            border:          'none',
+            borderRadius:    '8px',
+            cursor:          input.trim() && !loading ? 'pointer' : 'default',
+            display:         'flex',
+            alignItems:      'center',
+            justifyContent:  'center',
+            color:           '#fff',
+            transition:      'background 0.15s',
           }}
         >
           <Send size={16} />
@@ -564,19 +575,25 @@ function ChatContent({
 
 export function Chat() {
   // Mobile modal state
-  const [isChatOpen, setIsChatOpen]   = useState(false)
+  const [isChatOpen,  setIsChatOpen]  = useState(false)
   const [openRecData, setOpenRecData] = useState<OpenRecData | null>(null)
 
   // Desktop panel state (hydrated from localStorage after mount)
-  const [isDesktop, setIsDesktop]     = useState(false)
-  const [deskDocked, setDeskDocked]   = useState(true)
+  const [isDesktop, setIsDesktop]   = useState(false)
+  const [deskDocked, setDeskDocked] = useState(true)
+  const [panelW, setPanelW]         = useState(PANEL_DEFAULT_W)
+
+  // Drag handle state
+  const dragRef     = useRef<{ startX: number; startW: number; lastW: number } | null>(null)
+  const [isDragging, setIsDragging]  = useState(false)
+  const [gripHover,  setGripHover]   = useState(false)
 
   // Shared chat state
-  const [messages, setMessages]       = useState<Message[]>([])
-  const [sessionId, setSessionId]     = useState<string | null>(null)
-  const [input, setInput]             = useState('')
-  const [loading, setLoading]         = useState(false)
-  const [error, setError]             = useState<string | null>(null)
+  const [messages,  setMessages]  = useState<Message[]>([])
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  const [input,     setInput]     = useState('')
+  const [loading,   setLoading]   = useState(false)
+  const [error,     setError]     = useState<string | null>(null)
 
   // Hydrate after mount (localStorage + viewport width are not available on server)
   useEffect(() => {
@@ -584,9 +601,13 @@ export function Chat() {
     setSessionId(loadSession())
     setIsDesktop(window.innerWidth >= DESKTOP_BP)
     setDeskDocked(readDeskDocked())
+    setPanelW(readPanelW())
 
     function checkWidth() {
       setIsDesktop(window.innerWidth >= DESKTOP_BP)
+      // Clamp panel width to current viewport constraints on resize
+      const max = panelMaxW()
+      setPanelW(prev => Math.max(PANEL_MIN_W, Math.min(max, prev)))
     }
     window.addEventListener('resize', checkWidth)
     return () => window.removeEventListener('resize', checkWidth)
@@ -597,27 +618,28 @@ export function Chat() {
     if (messages.length > 0) saveMessages(messages)
   }, [messages])
 
-  // Update CSS variable so the layout can pad right for the docked panel
+  // Update CSS variable so the layout can pad right for the docked panel.
+  // panelW is included so the content column reflows during keyboard resize too.
   useEffect(() => {
-    const width = isDesktop && deskDocked ? '380px' : '0px'
+    const width = isDesktop && deskDocked ? `${panelW}px` : '0px'
     document.body.style.setProperty('--pl-panel-w', width)
     return () => { document.body.style.setProperty('--pl-panel-w', '0px') }
-  }, [isDesktop, deskDocked])
+  }, [isDesktop, deskDocked, panelW])
 
-  // iOS-safe scroll lock for mobile chat modal.
-  // Uses position:fixed on body so iOS Safari freezes the background page
-  // and never shows page content through the modal or in the form-nav bar.
-  // Only fires when isChatOpen is true; on desktop isChatOpen is never set.
+  // Disable the page-root padding-right transition during drag so the content
+  // column tracks the handle instantly.
   useEffect(() => {
-    if (!isChatOpen) return
-    const savedScrollY = lockBodyScroll()
-    return () => { unlockBodyScroll(savedScrollY) }
-  }, [isChatOpen])
+    if (isDragging) {
+      document.documentElement.style.setProperty('--pl-panel-transition-dur', '0s')
+    } else {
+      document.documentElement.style.removeProperty('--pl-panel-transition-dur')
+    }
+  }, [isDragging])
 
   // Browser history integration: back button closes top overlay
   const isChatOpenRef  = useRef(false)
   const openRecDataRef = useRef<OpenRecData | null>(null)
-  useEffect(() => { isChatOpenRef.current = isChatOpen }, [isChatOpen])
+  useEffect(() => { isChatOpenRef.current  = isChatOpen  }, [isChatOpen])
   useEffect(() => { openRecDataRef.current = openRecData }, [openRecData])
 
   useEffect(() => {
@@ -632,7 +654,67 @@ export function Chat() {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  // ── Handlers ───────────────────────────────────────────────────────────────
+  // ── Drag handle handlers ───────────────────────────────────────────────────
+
+  function onDragPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    dragRef.current = { startX: e.clientX, startW: panelW, lastW: panelW }
+    setIsDragging(true)
+    // Disable text selection for the duration of the drag
+    ;(document.documentElement.style as CSSStyleDeclaration & Record<string, string>)
+      .webkitUserSelect = 'none'
+    document.documentElement.style.userSelect = 'none'
+  }
+
+  function onDragPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!dragRef.current) return
+    // Dragging left grows the panel (handle moves leftward → panel wider)
+    const delta = dragRef.current.startX - e.clientX
+    const max   = panelMaxW()
+    const newW  = Math.max(PANEL_MIN_W, Math.min(max, dragRef.current.startW + delta))
+    dragRef.current.lastW = newW
+    setPanelW(newW)
+    // Update --pl-panel-w immediately (not waiting for useEffect) for smooth tracking
+    document.body.style.setProperty('--pl-panel-w', `${newW}px`)
+  }
+
+  function onDragPointerUp() {
+    if (!dragRef.current) return
+    savePanelW(dragRef.current.lastW)
+    dragRef.current = null
+    setIsDragging(false)
+    ;(document.documentElement.style as CSSStyleDeclaration & Record<string, string>)
+      .webkitUserSelect = ''
+    document.documentElement.style.userSelect = ''
+  }
+
+  function onDragDoubleClick() {
+    const newW = PANEL_DEFAULT_W
+    setPanelW(newW)
+    savePanelW(newW)
+    document.body.style.setProperty('--pl-panel-w', `${newW}px`)
+  }
+
+  function onDragKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const step = 16
+    const max  = panelMaxW()
+    let newW: number | null = null
+    // ArrowRight = increase value = wider panel (separator moves left)
+    // ArrowLeft  = decrease value = narrower panel
+    // Home = max width; End = min width
+    if      (e.key === 'ArrowRight') { e.preventDefault(); newW = Math.min(max,       panelW + step) }
+    else if (e.key === 'ArrowLeft')  { e.preventDefault(); newW = Math.max(PANEL_MIN_W, panelW - step) }
+    else if (e.key === 'Home')       { e.preventDefault(); newW = max }
+    else if (e.key === 'End')        { e.preventDefault(); newW = PANEL_MIN_W }
+    if (newW !== null) {
+      setPanelW(newW)
+      savePanelW(newW)
+      document.body.style.setProperty('--pl-panel-w', `${newW}px`)
+    }
+  }
+
+  // ── Chat handlers ──────────────────────────────────────────────────────────
 
   function handleOpenChat() {
     setIsChatOpen(true)
@@ -657,9 +739,7 @@ export function Chat() {
     }
   }
 
-  function handleCloseRec() {
-    history.back()
-  }
+  function handleCloseRec() { history.back() }
 
   function handleDeskCollapse() {
     setDeskDocked(false)
@@ -685,7 +765,7 @@ export function Chat() {
 
     try {
       const res = await fetch('/api/chat', {
-        method: 'POST',
+        method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message:          text,
@@ -710,11 +790,7 @@ export function Chat() {
       }
 
       if (data.reply) {
-        const aiMsg: Message = {
-          role: 'assistant',
-          text: data.reply,
-          refs: data.refs ?? [],
-        }
+        const aiMsg: Message = { role: 'assistant', text: data.reply, refs: data.refs ?? [] }
         const withReply = [...nextMessages, aiMsg]
         setMessages(withReply)
         saveMessages(withReply)
@@ -747,9 +823,9 @@ export function Chat() {
     error,
     input,
     onInputChange: setInput,
-    onSend: send,
-    onNewChat: handleNewChat,
-    onRecClick: handleOpenRec,
+    onSend:        send,
+    onNewChat:     handleNewChat,
+    onRecClick:    handleOpenRec,
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -759,27 +835,106 @@ export function Chat() {
       {isDesktop ? (
         // ── Desktop layout ──────────────────────────────────────────────────
         deskDocked ? (
-          // Docked right panel
+          // Docked right panel — starts at top:0, shares header row with the
+          // site header. The page-root has paddingRight = panelW so the
+          // site header is narrowed to exactly (viewport - panelW), and
+          // their bottom borders meet flush at y = --pl-header-h.
           <div
             id="pl-chat-panel"
             style={{
-              position: 'fixed',
-              top: '52px', // below the sticky header
-              right: 0,
-              width: '380px',
-              height: 'calc(100dvh - 52px)',
-              background: 'var(--bg)',
-              borderLeft: '1px solid var(--line)',
-              display: 'flex',
+              position:      'fixed',
+              top:           0,
+              right:         0,
+              width:         `${panelW}px`,
+              height:        '100dvh',
+              background:    'var(--surface)',
+              display:       'flex',
               flexDirection: 'column',
-              zIndex: 500,
+              zIndex:        500,
             }}
           >
-            <ChatContent
-              {...chatContentProps}
-              onClose={handleDeskCollapse}
-              isDesktopPanel={true}
-            />
+            {/* ── Drag handle ─────────────────────────────────────────────
+                8px hit area on the left edge. Visible 1px line + grip dots
+                on hover. Keyboard: Left/Right step 16px, Home/End. */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize chat panel"
+              aria-valuenow={panelW}
+              aria-valuemin={PANEL_MIN_W}
+              aria-valuemax={PANEL_MAX_W}
+              tabIndex={0}
+              style={{
+                position:    'absolute',
+                left:        0,
+                top:         0,
+                bottom:      0,
+                width:       '8px',
+                cursor:      'col-resize',
+                zIndex:      1,
+                touchAction: 'none',
+                outline:     'none',
+              }}
+              onPointerDown={onDragPointerDown}
+              onPointerMove={onDragPointerMove}
+              onPointerUp={onDragPointerUp}
+              onPointerCancel={onDragPointerUp}
+              onDoubleClick={onDragDoubleClick}
+              onKeyDown={onDragKeyDown}
+              onMouseEnter={() => setGripHover(true)}
+              onMouseLeave={() => setGripHover(false)}
+            >
+              {/* Visible 1px line at the panel's left edge */}
+              <div style={{
+                position:   'absolute',
+                left:       0,
+                top:        0,
+                bottom:     0,
+                width:      '1px',
+                background: isDragging || gripHover ? 'var(--balance)' : 'var(--line)',
+                transition: 'background 0.15s',
+              }} />
+
+              {/* Grip dots — appear on hover or while dragging */}
+              {(gripHover || isDragging) && (
+                <div style={{
+                  position:       'absolute',
+                  left:           '50%',
+                  top:            '50%',
+                  transform:      'translate(-50%, -50%)',
+                  display:        'flex',
+                  flexDirection:  'column',
+                  gap:            '3px',
+                  pointerEvents:  'none',
+                }}>
+                  {[0, 1, 2].map(i => (
+                    <div key={i} style={{
+                      width:        '4px',
+                      height:       '4px',
+                      borderRadius: '50%',
+                      background:   isDragging ? 'var(--balance)' : 'var(--muted)',
+                    }} />
+                  ))}
+                </div>
+              )}
+
+              {/* Focus ring for keyboard users */}
+              <style>{`
+                [role="separator"]:focus-visible {
+                  outline: 2px solid var(--balance);
+                  outline-offset: -2px;
+                }
+              `}</style>
+            </div>
+
+            {/* Panel content — padded left so it clears the drag handle */}
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', paddingLeft: '8px', minHeight: 0 }}>
+              <ChatContent
+                {...chatContentProps}
+                onClose={handleDeskCollapse}
+                isDesktopPanel={true}
+              />
+            </div>
           </div>
         ) : (
           // Collapsed: labeled pill at bottom-right
@@ -787,24 +942,24 @@ export function Chat() {
             onClick={handleDeskExpand}
             aria-label="Open Ask Pat chat"
             style={{
-              position: 'fixed',
-              bottom: 'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
-              right: '24px',
-              height: '56px',
-              paddingLeft: '16px',
+              position:     'fixed',
+              bottom:       'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
+              right:        '24px',
+              height:       '56px',
+              paddingLeft:  '16px',
               paddingRight: '20px',
               borderRadius: '99px',
-              background: 'var(--balance)',
-              border: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              zIndex: 999,
-              boxShadow: '0 2px 12px rgba(0,0,0,0.18)',
-              color: '#fff',
-              fontSize: '0.9rem',
-              fontWeight: 600,
+              background:   'var(--balance)',
+              border:       'none',
+              cursor:       'pointer',
+              display:      'flex',
+              alignItems:   'center',
+              gap:          '8px',
+              zIndex:       999,
+              boxShadow:    '0 2px 12px rgba(0,0,0,0.18)',
+              color:        '#fff',
+              fontSize:     '0.9rem',
+              fontWeight:   600,
             }}
           >
             <MessageCircle size={20} />
@@ -820,28 +975,28 @@ export function Chat() {
               onClick={handleOpenChat}
               aria-label="Ask Pat"
               style={{
-                position: 'fixed',
-                bottom: 'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
-                right: '24px',
-                width: '56px',
-                height: '56px',
+                position:     'fixed',
+                bottom:       'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
+                right:        '24px',
+                width:        '56px',
+                height:       '56px',
                 borderRadius: '50%',
-                background: 'var(--balance)',
-                border: 'none',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 999,
-                boxShadow: '0 2px 12px rgba(0,0,0,0.18)',
-                color: '#fff',
+                background:   'var(--balance)',
+                border:       'none',
+                cursor:       'pointer',
+                display:      'flex',
+                alignItems:   'center',
+                justifyContent:'center',
+                zIndex:       999,
+                boxShadow:    '0 2px 12px rgba(0,0,0,0.18)',
+                color:        '#fff',
               }}
             >
               <MessageCircle size={24} />
             </button>
           )}
 
-          {/* Full-screen chat modal */}
+          {/* Full-screen chat modal — Modal.tsx owns scroll-lock + --vvh */}
           {isChatOpen && (
             <Modal label="Ask Pat" onClose={handleCloseChat} zIndex={1000}>
               <ChatContent
