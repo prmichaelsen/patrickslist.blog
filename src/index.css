@@ -1,0 +1,71 @@
+@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap");
+
+@import "tailwindcss";
+
+:root {
+  --bg:      #f1f6f9;
+  --surface: #ffffff;
+  --ink:     #0f2436;
+  --muted:   #577085;
+  --line:    #d3dee7;
+  --balance: #1f5fb8;
+  --draw:    #0a8aa6;
+  --contrib: #5b8fd9;
+  --warn:    #c23b3b;
+  --font:    "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:      #0b1520;
+    --surface: #111e2c;
+    --ink:     #e2edf5;
+    --muted:   #8ea6b9;
+    --line:    #23364a;
+    --balance: #6aa8ff;
+    --draw:    #3cc8e2;
+    --contrib: #4f7fc4;
+    --warn:    #f07a7a;
+  }
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.6;
+  min-height: 100dvh;
+}
+
+a {
+  color: var(--balance);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--balance);
+  outline-offset: 2px;
+}
+
+/* Form controls — 16px minimum for iOS zoom prevention */
+input,
+select,
+textarea,
+button {
+  font-family: var(--font);
+  font-size: max(16px, 1rem);
+}

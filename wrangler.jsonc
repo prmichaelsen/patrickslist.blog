@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "patrickslist-blog",
+  "compatibility_date": "2026-03-12",
+  "compatibility_flags": ["nodejs_compat"],
+  // Custom entry exposes Cloudflare env to TanStack Start server functions
+  "main": "src/worker.ts",
+  "routes": [
+    { "pattern": "patrickslist.blog/*", "zone_name": "patrickslist.blog" },
+    { "pattern": "www.patrickslist.blog/*", "zone_name": "patrickslist.blog" }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "patrickslist-db",
+      "database_id": "a0165523-ada0-4bc1-92fb-4761cb3b545a",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "REPLACE_WITH_KV_ID",
+      "preview_id": "REPLACE_WITH_KV_PREVIEW_ID"
+    }
+  ],
+  "placement": {
+    "mode": "smart"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true
+    }
+  }
+}
