@@ -9,6 +9,9 @@ const AI_MODEL = 'claude-haiku-5-5'
 const KV_MONTHLY_COST = 'chat:monthly_cost'
 const KV_SESSION_PREFIX = 'chat:session:'
 const KV_RATELIMIT_PREFIX = 'chat:rl:'
+// Search AI cache: search:v1:<normalizedQuery> → JSON AiRec[]
+const KV_SEARCH_PREFIX = 'search:v1:'
+const KV_SEARCH_TTL_S = 24 * 3600 // 24h
 
 // Turnstile verify endpoint
 const TURNSTILE_VERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
@@ -244,60 +247,22 @@ Rules:
 - Never invent slugs or place names.
 - If nothing on the list fits, say so in the text field and return "refs":[].`
 
-  // Call the gateway (Haiku 5.5 — no effort/extended_thinking params)
-  let gatewayRes: Response
+  // Call the gateway (Haiku 5.5) via shared helper
+  let gatewayResult: GatewayResult
   try {
-    gatewayRes = await fetch(`${GATEWAY_BASE}/v1/messages`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${env.GATEWAY_TOKEN}`,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: AI_MODEL,
-        max_tokens: 512,
-        system: systemPrompt,
-        messages: [{ role: 'user', content: message }],
-      }),
-    })
+    gatewayResult = await callGateway(env.GATEWAY_TOKEN, systemPrompt, message, 512)
   } catch (fetchErr) {
-    console.error('[chat] gateway fetch failed:', fetchErr)
-    return json({ error: 'Chat temporarily unavailable. Try again shortly.', retry: true }, 503)
-  }
-
-  if (!gatewayRes.ok) {
-    const errText = await gatewayRes.text().catch(() => '')
-    console.error('[chat] gateway error', gatewayRes.status, errText)
-    return json({ error: 'Chat temporarily unavailable. Try again shortly.', retry: true }, 503)
-  }
-
-  type GatewayResponse = {
-    content?: Array<{ type: string; text?: string }>
-    usage?: { input_tokens?: number; output_tokens?: number }
-    stop_reason?: string
-  }
-
-  let aiBody: GatewayResponse
-  try {
-    aiBody = await gatewayRes.json()
-  } catch {
-    return json({ error: 'Chat temporarily unavailable. Try again shortly.', retry: true }, 503)
-  }
-
-  const textBlock = aiBody.content?.find(b => b.type === 'text')
-  if (!textBlock?.text) {
-    console.error('[chat] no text block; stop_reason=', aiBody.stop_reason)
+    console.error('[chat] gateway call failed:', fetchErr)
     return json({ error: 'Chat temporarily unavailable. Try again shortly.', retry: true }, 503)
   }
 
   // Parse structured JSON response — fall back to plain text on failure.
   type RecRef = { slug: string; name: string }
-  let reply = textBlock.text
+  let reply = gatewayResult.text
   let refs: RecRef[] = []
 
   try {
-    const raw = textBlock.text.trim()
+    const raw = gatewayResult.text.trim()
     // Strip markdown code fences the model might add anyway
     const cleaned = raw.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '').trim()
     const parsed = JSON.parse(cleaned) as { text?: string; refs?: unknown }
@@ -316,11 +281,9 @@ Rules:
     // Model returned non-JSON — use raw text, no refs
   }
 
-  // Calculate cost
-  const inputTokens  = aiBody.usage?.input_tokens  ?? 0
-  const outputTokens = aiBody.usage?.output_tokens ?? 0
-  const messageCostUsd = (inputTokens / 1_000_000) * COST_PER_INPUT_MTOK +
-                         (outputTokens / 1_000_000) * COST_PER_OUTPUT_MTOK
+  const messageCostUsd = gatewayResult.costUsd
+  const inputTokens    = gatewayResult.inputTokens
+  const outputTokens   = gatewayResult.outputTokens
 
   // Log cost (non-blocking is not easily done here without ctx — do it inline)
   console.log(JSON.stringify({
@@ -351,6 +314,177 @@ Rules:
     input_tokens:  inputTokens,
     output_tokens: outputTokens,
   }, 200, responseHeaders)
+}
+
+// ── Shared: gateway AI call ───────────────────────────────────────────────────
+
+type GatewayResponse = {
+  content?:    Array<{ type: string; text?: string }>
+  usage?:      { input_tokens?: number; output_tokens?: number }
+  stop_reason?: string
+}
+
+interface GatewayResult {
+  text:          string
+  inputTokens:   number
+  outputTokens:  number
+  costUsd:       number
+}
+
+/**
+ * Call the AI gateway with the given system prompt + user message.
+ * Returns the raw text block + token counts + cost.
+ * Throws on network or non-OK HTTP errors (caller handles capped/unavailable).
+ */
+async function callGateway(
+  gatewayToken: string,
+  systemPrompt: string,
+  userMessage:  string,
+  maxTokens = 512,
+): Promise<GatewayResult> {
+  const res = await fetch(`${GATEWAY_BASE}/v1/messages`, {
+    method: 'POST',
+    headers: {
+      'Content-Type':    'application/json',
+      'Authorization':   `Bearer ${gatewayToken}`,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model:      AI_MODEL,
+      max_tokens: maxTokens,
+      system:     systemPrompt,
+      messages:   [{ role: 'user', content: userMessage }],
+    }),
+  })
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '')
+    throw new Error(`gateway ${res.status}: ${errText.slice(0, 200)}`)
+  }
+
+  const body: GatewayResponse = await res.json()
+  const textBlock = body.content?.find(b => b.type === 'text')
+  if (!textBlock?.text) {
+    throw new Error(`gateway returned no text block; stop_reason=${body.stop_reason}`)
+  }
+
+  const inputTokens  = body.usage?.input_tokens  ?? 0
+  const outputTokens = body.usage?.output_tokens ?? 0
+  const costUsd      = (inputTokens / 1_000_000) * COST_PER_INPUT_MTOK +
+                       (outputTokens / 1_000_000) * COST_PER_OUTPUT_MTOK
+
+  return { text: textBlock.text, inputTokens, outputTokens, costUsd }
+}
+
+// ── AI search handler ─────────────────────────────────────────────────────────
+
+interface AiSearchRec {
+  slug:   string
+  name:   string
+  reason: string
+}
+
+async function handleSearchAi(
+  request: Request,
+  env:     Env,
+): Promise<Response> {
+  if (!env.GATEWAY_TOKEN || env.CHAT_ENABLED !== '1') {
+    return json({ error: 'Enhanced search is not yet available.', capped: false }, 503)
+  }
+
+  if (request.method !== 'POST') return err('Method not allowed', 405)
+
+  let body: { query?: string }
+  try { body = await request.json() } catch { return err('Invalid JSON', 400) }
+
+  const rawQuery = (body.query ?? '').trim()
+  if (!rawQuery || rawQuery.length < 3 || rawQuery.length > 200) {
+    return json({ recs: [], cached: false })
+  }
+
+  // Normalize: lowercase, collapse whitespace
+  const norm = rawQuery.toLowerCase().replace(/\s+/g, ' ')
+
+  // Check KV cache first (24h TTL)
+  const cacheKey = `${KV_SEARCH_PREFIX}${norm}`
+  const cached = await env.KV.get(cacheKey)
+  if (cached) {
+    try {
+      const recs = JSON.parse(cached) as AiSearchRec[]
+      return json({ recs, cached: true })
+    } catch { /* ignore malformed cache */ }
+  }
+
+  // Monthly cap check (shared with chat)
+  const monthlyCapUsd = parseFloat(env.MONTHLY_SPEND_CAP_USD ?? String(DEFAULT_MONTHLY_CAP))
+  const monthlyCost   = await getMonthlyCost(env.KV)
+  if (monthlyCost >= monthlyCapUsd) {
+    return json({ recs: [], cached: false, capped: true })
+  }
+
+  // Load published recs for context
+  const recs = await listAllForChat(env.DB)
+  const listContext = recs.map(r =>
+    `Slug: ${r.slug} | ${r.category.toUpperCase()} | ${r.name}` +
+    (r.address ? ` — ${r.address}` : '') +
+    (r.excerpt  ? ` | ${r.excerpt}` : ''),
+  ).join('\n')
+
+  const systemPrompt = `You are a smart search engine for Patrick's neighborhood recommendations near Priest & University, Tempe AZ.
+
+Given a search query, return the most relevant recommendations from the list below. Each entry has a slug, category, name, and optional address/excerpt.
+
+RECOMMENDATIONS:
+${listContext}
+
+Return valid JSON only — no markdown, no prose outside the JSON:
+{"recs":[{"slug":"<exact-slug>","name":"<exact-name>","reason":"<one sentence why this matches the query>"}]}
+
+Rules:
+- Return at most 5 recs.
+- Return only recs genuinely relevant to the query.
+- If nothing matches, return {"recs":[]}.
+- Slugs and names must be exact from the list above.
+- One-line reason: concrete and specific, like "Great place to study with wifi" or "Live music most nights".`
+
+  let result: GatewayResult
+  try {
+    result = await callGateway(env.GATEWAY_TOKEN, systemPrompt, `Search query: "${norm}"`, 384)
+  } catch (e) {
+    console.error('[search-ai] gateway error:', e)
+    return json({ recs: [], cached: false, error: 'unavailable' }, 503)
+  }
+
+  // Record cost (shared monthly cap)
+  await addMonthlyCost(env.KV, result.costUsd)
+  console.log(JSON.stringify({
+    event:          'search_ai',
+    query:          norm,
+    input_tokens:   result.inputTokens,
+    output_tokens:  result.outputTokens,
+    cost_usd:       result.costUsd,
+    monthly_total:  monthlyCost + result.costUsd,
+  }))
+
+  // Parse structured response
+  let aiRecs: AiSearchRec[] = []
+  try {
+    const raw     = result.text.trim()
+    const cleaned = raw.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '').trim()
+    const parsed  = JSON.parse(cleaned) as { recs?: unknown }
+    const validSlugs = new Set(recs.map(r => r.slug))
+    if (Array.isArray(parsed.recs)) {
+      aiRecs = (parsed.recs as AiSearchRec[]).filter(r =>
+        r && typeof r.slug === 'string' && typeof r.name === 'string' &&
+        typeof r.reason === 'string' && validSlugs.has(r.slug),
+      ).slice(0, 5)
+    }
+  } catch { /* non-JSON fallback: return empty */ }
+
+  // Cache in KV (24h)
+  await env.KV.put(cacheKey, JSON.stringify(aiRecs), { expirationTtl: KV_SEARCH_TTL_S })
+
+  return json({ recs: aiRecs, cached: false })
 }
 
 // ── Route dispatcher ──────────────────────────────────────────────────────────
@@ -420,6 +554,11 @@ export async function handleApi(
   // POST /api/chat
   if (path === '/api/chat' && request.method === 'POST') {
     return handleChat(request, env, ctx)
+  }
+
+  // POST /api/search-ai
+  if (path === '/api/search-ai' && request.method === 'POST') {
+    return handleSearchAi(request, env)
   }
 
   return err('Not found', 404)
