@@ -3,7 +3,6 @@ import { createFileRoute } from '@tanstack/react-router'
 import { CATEGORY_LABELS } from '~/utils/types'
 import { Layout } from '~/components/Layout'
 import { RecCard } from '~/components/RecCard'
-import { ChatBox } from '~/components/ChatBox'
 import { seo } from '~/utils/seo'
 import { getHomeDataFn } from '~/utils/serverFns'
 
@@ -38,17 +37,6 @@ function HomePage() {
 
   return (
     <Layout>
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{ margin: '0 0 4px', fontSize: '1.4rem', fontWeight: 700, color: 'var(--ink)' }}>
-          Patrick's picks
-        </h1>
-        <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.9rem' }}>
-          The good stuff near Priest &amp; University in Tempe.
-        </p>
-      </div>
-
-      <ChatBox />
-
       {/* Search */}
       <div style={{ marginBottom: '12px' }}>
         <input

@@ -222,23 +222,26 @@ async function handleChat(
 
   const listContext = recs.map(r =>
     `[${r.category.toUpperCase()}] ${r.name}${r.address ? ` — ${r.address}` : ''}` +
-    `\nPath: /r/${r.slug}` +
+    `\nSlug: ${r.slug}` +
     (r.excerpt ? `\nSummary: ${r.excerpt}` : '') +
     (r.body_md ? `\nNotes: ${r.body_md.slice(0, 300)}` : ''),
   ).join('\n\n')
 
-  const systemPrompt = `You are Patrick's neighborhood guide for the Priest & University area in Tempe, Arizona. You answer questions about local food, drink, coffee, shopping, and other places using ONLY the recommendations list below — never make up places or information not in the list.
+  const systemPrompt = `You are Patrick's neighborhood guide for the Priest & University area in Tempe, Arizona. Answer questions about local food, drink, coffee, shopping, and other places using ONLY the recommendations list below — never make up places or information not in the list.
 
-Speak in Patrick's voice: direct, friendly, opinionated, like a knowledgeable local giving advice to a friend. Keep answers concise (2–4 sentences). When you recommend a place, link to its detail page using its path. If nothing on the list fits the visitor's question, say so plainly.
+Speak in Patrick's voice: direct, friendly, opinionated, like a knowledgeable local. Keep answers concise (2–4 sentences). Mention place names naturally in your prose.
 
 RECOMMENDATIONS LIST:
 ${listContext}
 
+Always respond with valid JSON only — no markdown, no code fences, nothing outside the JSON object:
+{"text":"<your answer here>","refs":[{"slug":"<slug>","name":"<exact name from list>"}]}
+
 Rules:
-- Only recommend places from the list above.
-- Link each recommendation using its Path as a markdown link: [Name](/r/slug).
-- Never invent addresses, hours, or facts not in the list.
-- If nothing fits, say "I don't have anything on the list for that — but here are a few general picks:" then suggest 2–3 of the most broadly useful places.`
+- Only recommend places from the RECOMMENDATIONS LIST above.
+- Include a ref entry for every place you explicitly name in your answer. The slug is from the Slug field.
+- Never invent slugs or place names.
+- If nothing on the list fits, say so in the text field and return "refs":[].`
 
   // Call the gateway (Haiku 5.5 — no effort/extended_thinking params)
   let gatewayRes: Response
@@ -287,6 +290,31 @@ Rules:
     return json({ error: 'Chat temporarily unavailable. Try again shortly.', retry: true }, 503)
   }
 
+  // Parse structured JSON response — fall back to plain text on failure.
+  type RecRef = { slug: string; name: string }
+  let reply = textBlock.text
+  let refs: RecRef[] = []
+
+  try {
+    const raw = textBlock.text.trim()
+    // Strip markdown code fences the model might add anyway
+    const cleaned = raw.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '').trim()
+    const parsed = JSON.parse(cleaned) as { text?: string; refs?: unknown }
+    if (typeof parsed.text === 'string') {
+      reply = parsed.text
+      // Validate refs against published slugs
+      const validSlugs = new Set(recs.map(r => r.slug))
+      refs = (Array.isArray(parsed.refs) ? parsed.refs as RecRef[] : [])
+        .filter(r =>
+          r && typeof r.slug === 'string' &&
+          typeof r.name === 'string' &&
+          validSlugs.has(r.slug),
+        )
+    }
+  } catch {
+    // Model returned non-JSON — use raw text, no refs
+  }
+
   // Calculate cost
   const inputTokens  = aiBody.usage?.input_tokens  ?? 0
   const outputTokens = aiBody.usage?.output_tokens ?? 0
@@ -315,10 +343,11 @@ Rules:
   }
 
   return json({
-    reply:        textBlock.text,
-    session_id:   sessionId,
-    cost_usd:     messageCostUsd,
-    input_tokens: inputTokens,
+    reply,
+    refs,
+    session_id:    sessionId,
+    cost_usd:      messageCostUsd,
+    input_tokens:  inputTokens,
     output_tokens: outputTokens,
   }, 200, responseHeaders)
 }

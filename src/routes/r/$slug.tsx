@@ -26,12 +26,13 @@ export const Route = createFileRoute('/r/$slug')({
 
 /** Very minimal Markdown renderer for the body_md field. */
 function BodyText({ md }: { md: string }) {
-  const paragraphs = md.split(/\n\n+/)
+  const paragraphs = md.split(/\n\n+/).map(p => p.trim()).filter(Boolean)
+  if (paragraphs.length === 0) return null
   return (
     <>
       {paragraphs.map((para, i) => (
         <p key={i} style={{ margin: '0 0 12px', lineHeight: 1.65, color: 'var(--ink)' }}>
-          {para.trim()}
+          {para}
         </p>
       ))}
     </>
@@ -124,14 +125,16 @@ function DetailPage() {
         </div>
 
         {/* Body */}
-        <div style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--line)',
-          borderRadius: '10px',
-          padding: '20px',
-        }}>
-          <BodyText md={rec.body_md} />
-        </div>
+        {rec.body_md && rec.body_md.trim() && (
+          <div style={{
+            background: 'var(--surface)',
+            border: '1px solid var(--line)',
+            borderRadius: '10px',
+            padding: '20px',
+          }}>
+            <BodyText md={rec.body_md} />
+          </div>
+        )}
       </article>
     </Layout>
   )

@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router'
 import appCss from '~/index.css?url'
 import { seo } from '~/utils/seo'
+import { Chat } from '~/components/Chat'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -36,6 +37,10 @@ function RootLayout() {
           <Outlet />
         </div>
         <Scripts />
+        {/* Floating chat button + overlays (renders on every page) */}
+        <Chat />
+        {/* Portal target for Modal components */}
+        <div id="modal-root" />
       </body>
     </html>
   )

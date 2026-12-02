@@ -46,15 +46,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <footer style={{
-        borderTop: '1px solid var(--line)',
-        padding: '16px',
-        textAlign: 'center',
-        fontSize: '0.8rem',
-        color: 'var(--muted)',
-      }}>
-        Patrick's picks for the Priest &amp; University neighborhood, Tempe AZ.
-      </footer>
     </div>
   )
 }
