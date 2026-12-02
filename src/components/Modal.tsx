@@ -1,6 +1,12 @@
 // Generic full-screen modal framework.
 // Renders content into #modal-root via createPortal.
 // Add <div id="modal-root" /> to __root.tsx body.
+// Add id="page-root" to the main content wrapper for inert management.
+//
+// iOS keyboard fix: sizes the modal to window.visualViewport so the
+// layout (header + scrollable messages + composer) fits within the
+// visible area and never lets the header scroll off or background
+// show through.
 //
 // Usage:
 //   {isOpen && (
@@ -11,6 +17,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { computeModalPosition } from '~/utils/modal-lock'
 
 export interface ModalProps {
   /** Accessible label for the dialog. */
@@ -22,13 +29,60 @@ export interface ModalProps {
   children: React.ReactNode
 }
 
+// Module-level depth counter so nested modals don't double-toggle inert.
+let _modalDepth = 0
+
 export function Modal({ label, onClose, zIndex = 1000, children }: ModalProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [root, setRoot] = useState<Element | null>(null)
 
+  // Track visualViewport so the modal stays properly sized when iOS
+  // keyboard opens (offsetTop/height change as the viewport shifts).
+  const [vpTop, setVpTop] = useState(0)
+  const [vpHeight, setVpHeight] = useState<number | null>(null)
+
   // Locate the portal target after mount (guard against SSR).
   useEffect(() => {
     setRoot(document.getElementById('modal-root'))
+  }, [])
+
+  // Manage inert on the page-root so nothing behind the modal can
+  // scroll or take focus — this stops iOS from showing form-nav arrows
+  // for inputs that are outside the modal.
+  // Also inert the desktop chat panel (#pl-chat-panel) if it exists so
+  // it cannot receive focus while a rec-detail modal is open on top.
+  useEffect(() => {
+    _modalDepth++
+    if (_modalDepth === 1) {
+      document.getElementById('page-root')?.setAttribute('inert', '')
+      document.getElementById('pl-chat-panel')?.setAttribute('inert', '')
+    }
+    return () => {
+      _modalDepth--
+      if (_modalDepth === 0) {
+        document.getElementById('page-root')?.removeAttribute('inert')
+        document.getElementById('pl-chat-panel')?.removeAttribute('inert')
+      }
+    }
+  }, [])
+
+  // Sync to visualViewport on every resize/scroll event.
+  // Falls back to 100dvh when visualViewport is not available (old browsers).
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    function update() {
+      const pos = computeModalPosition({ offsetTop: vv!.offsetTop, height: vv!.height })
+      setVpTop(pos.top)
+      setVpHeight(pos.height)
+    }
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+    }
   }, [])
 
   // Focus management + Escape + focus trap.
@@ -79,17 +133,21 @@ export function Modal({ label, onClose, zIndex = 1000, children }: ModalProps) {
       aria-label={label}
       style={{
         position: 'fixed',
-        inset: 0,
-        height: '100dvh',
-        width: '100%',
+        // Align to the visual viewport so the modal tracks the visible
+        // area when the iOS keyboard shrinks the viewport.
+        top: `${vpTop}px`,
+        left: 0,
+        right: 0,
+        height: vpHeight != null ? `${vpHeight}px` : '100dvh',
         zIndex,
         background: 'var(--bg)',
         display: 'flex',
         flexDirection: 'column',
-        // iOS safe areas
-        paddingTop: 'env(safe-area-inset-top, 0px)',
+        // iOS safe areas — top handled by visualViewport offset
         paddingLeft: 'env(safe-area-inset-left, 0px)',
         paddingRight: 'env(safe-area-inset-right, 0px)',
+        // Children must handle their own overflow (messages scroll, header/composer fixed)
+        overflow: 'hidden',
       }}
     >
       {children}

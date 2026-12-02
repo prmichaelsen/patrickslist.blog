@@ -6,6 +6,7 @@
     "dev": "vite dev",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run --config vitest.config.ts",
     "lint": "eslint .",
     "deploy": "pnpm build && wrangler deploy",
     "cf:d1:export": "wrangler d1 export patrickslist-db --remote --output state/d1-backup.sql"
@@ -28,10 +29,13 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
+    "@vitest/ui": "^5.1.2",
     "eslint": "^10.2.1",
+    "jsdom": "^31.0.1",
     "tailwindcss": "^4.2.4",
     "typescript": "~6.0.2",
     "vite": "^8.0.11",
+    "vitest": "^5.1.2",
     "wrangler": "^4.14.4"
   }
 }

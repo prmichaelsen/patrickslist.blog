@@ -1,6 +1,19 @@
 // Floating "Ask Pat" button + full-screen chat overlay + rec-detail overlay.
 // Self-contained: manages all chat and overlay state internally.
 // Requires <div id="modal-root" /> in the page (see __root.tsx).
+// Requires id="page-root" on the main content wrapper (for inert management).
+//
+// Desktop (>=1024px):
+//   Default: docked right panel (380px), always visible.
+//   Collapsed: labeled pill at bottom-right.
+//   State persisted in localStorage key 'askpat:desktop-docked'.
+//   Sets --pl-panel-w CSS variable so layout can account for the panel.
+//
+// Mobile (<1024px):
+//   Round floating button opens a full-screen Modal.
+//   iOS keyboard fix: Modal uses visualViewport sizing (see Modal.tsx).
+//   Scroll lock uses position:fixed technique so iOS Safari background
+//   stays frozen and cannot be scrolled from under the modal.
 
 import React, {
   useState,
@@ -9,9 +22,15 @@ import React, {
   useCallback,
   useReducer,
 } from 'react'
-import { MessageCircle, ChevronDown, X, Send } from 'lucide-react'
+import { MessageCircle, ChevronDown, ChevronRight, X, Send } from 'lucide-react'
 import { Modal } from './Modal'
 import type { Recommendation } from '~/utils/types'
+import { lockBodyScroll, unlockBodyScroll } from '~/utils/modal-lock'
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+
+const DESKTOP_BP  = 1024
+const LS_DESK_KEY = 'askpat:desktop-docked'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -72,6 +91,21 @@ function clearStorage() {
   try {
     localStorage.removeItem(STORAGE_MESSAGES)
     localStorage.removeItem(STORAGE_SESSION)
+  } catch {}
+}
+
+function readDeskDocked(): boolean {
+  try {
+    const v = localStorage.getItem(LS_DESK_KEY)
+    return v !== null ? v !== 'false' : true
+  } catch {
+    return true
+  }
+}
+
+function saveDeskDocked(v: boolean) {
+  try {
+    localStorage.setItem(LS_DESK_KEY, String(v))
   } catch {}
 }
 
@@ -272,7 +306,7 @@ function RecDetailContent({
   )
 }
 
-// ── Chat modal content ────────────────────────────────────────────────────────
+// ── Chat content ──────────────────────────────────────────────────────────────
 
 function ChatContent({
   messages,
@@ -284,6 +318,7 @@ function ChatContent({
   onNewChat,
   onClose,
   onRecClick,
+  isDesktopPanel,
 }: {
   messages: Message[]
   loading: boolean
@@ -294,10 +329,11 @@ function ChatContent({
   onNewChat: () => void
   onClose: () => void
   onRecClick: (slug: string, name: string) => void
+  /** True when rendered as the desktop right panel (changes collapse icon). */
+  isDesktopPanel?: boolean
 }) {
   const bottomRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const composerRef = useRef<HTMLDivElement>(null)
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -316,30 +352,11 @@ function ChatContent({
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       onSend()
-      // Reset textarea height
       if (textareaRef.current) {
         textareaRef.current.style.height = 'auto'
       }
     }
   }
-
-  // Keep composer above iOS keyboard via visualViewport
-  useEffect(() => {
-    const vv = window.visualViewport
-    if (!vv) return
-    function update() {
-      const bottom = window.innerHeight - vv!.height - vv!.offsetTop
-      if (composerRef.current) {
-        composerRef.current.style.paddingBottom = `${Math.max(0, bottom)}px`
-      }
-    }
-    vv.addEventListener('resize', update)
-    vv.addEventListener('scroll', update)
-    return () => {
-      vv.removeEventListener('resize', update)
-      vv.removeEventListener('scroll', update)
-    }
-  }, [])
 
   return (
     <>
@@ -388,20 +405,24 @@ function ChatContent({
             flexShrink: 0,
           }}
         >
-          <ChevronDown size={22} />
+          {isDesktopPanel ? <ChevronRight size={22} /> : <ChevronDown size={22} />}
         </button>
       </div>
 
-      {/* Messages */}
-      <div style={{
-        flex: 1,
-        overflowY: 'auto',
-        padding: '16px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-        WebkitOverflowScrolling: 'touch',
-      }}>
+      {/* Messages — scrollable, with overscroll-behavior contain to
+          prevent the scroll from leaking to the page on iOS */}
+      <div
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+          WebkitOverflowScrolling: 'touch',
+          overscrollBehavior: 'contain',
+        }}
+      >
         {messages.length === 0 && !loading && (
           <p style={{ color: 'var(--muted)', fontSize: '0.9rem', textAlign: 'center', marginTop: '32px' }}>
             Ask anything about the neighborhood.
@@ -469,9 +490,9 @@ function ChatContent({
         <div ref={bottomRef} />
       </div>
 
-      {/* Composer */}
+      {/* Composer — always pinned at the bottom, sits right above the
+          keyboard on iOS thanks to visualViewport in Modal.tsx */}
       <div
-        ref={composerRef}
         style={{
           flexShrink: 0,
           borderTop: '1px solid var(--line)',
@@ -542,30 +563,55 @@ function ChatContent({
 // ── Main Chat component ───────────────────────────────────────────────────────
 
 export function Chat() {
+  // Mobile modal state
   const [isChatOpen, setIsChatOpen]   = useState(false)
   const [openRecData, setOpenRecData] = useState<OpenRecData | null>(null)
+
+  // Desktop panel state (hydrated from localStorage after mount)
+  const [isDesktop, setIsDesktop]     = useState(false)
+  const [deskDocked, setDeskDocked]   = useState(true)
+
+  // Shared chat state
   const [messages, setMessages]       = useState<Message[]>([])
   const [sessionId, setSessionId]     = useState<string | null>(null)
   const [input, setInput]             = useState('')
   const [loading, setLoading]         = useState(false)
   const [error, setError]             = useState<string | null>(null)
 
-  // Load persisted conversation after hydration
+  // Hydrate after mount (localStorage + viewport width are not available on server)
   useEffect(() => {
     setMessages(loadMessages())
     setSessionId(loadSession())
+    setIsDesktop(window.innerWidth >= DESKTOP_BP)
+    setDeskDocked(readDeskDocked())
+
+    function checkWidth() {
+      setIsDesktop(window.innerWidth >= DESKTOP_BP)
+    }
+    window.addEventListener('resize', checkWidth)
+    return () => window.removeEventListener('resize', checkWidth)
   }, [])
 
-  // Persist messages on change
+  // Persist messages on change (skip the initial empty hydration write)
   useEffect(() => {
-    // Don't overwrite on initial empty load
     if (messages.length > 0) saveMessages(messages)
   }, [messages])
 
-  // Scroll-lock body when any overlay is open
+  // Update CSS variable so the layout can pad right for the docked panel
   useEffect(() => {
-    document.body.style.overflow = isChatOpen ? 'hidden' : ''
-    return () => { document.body.style.overflow = '' }
+    const width = isDesktop && deskDocked ? '380px' : '0px'
+    document.body.style.setProperty('--pl-panel-w', width)
+    return () => { document.body.style.setProperty('--pl-panel-w', '0px') }
+  }, [isDesktop, deskDocked])
+
+  // iOS-safe scroll lock for mobile chat modal.
+  // Uses position:fixed on body so iOS Safari freezes the background page
+  // and never shows page content through the modal or in the form-nav bar.
+  // Only fires when isChatOpen is true; on desktop isChatOpen is never set.
+  useEffect(() => {
+    if (!isChatOpen) return
+    const savedScrollY = lockBodyScroll()
+    return () => { unlockBodyScroll(savedScrollY) }
   }, [isChatOpen])
 
   // Browser history integration: back button closes top overlay
@@ -594,11 +640,8 @@ export function Chat() {
   }
 
   function handleCloseChat() {
-    if (openRecData) {
-      // Close rec detail first, then chat stays open
-      return
-    }
-    history.back() // triggers popstate → isChatOpen = false
+    if (openRecData) return // rec detail closes first
+    history.back()
   }
 
   async function handleOpenRec(slug: string, name: string) {
@@ -615,7 +658,17 @@ export function Chat() {
   }
 
   function handleCloseRec() {
-    history.back() // triggers popstate → openRecData = null
+    history.back()
+  }
+
+  function handleDeskCollapse() {
+    setDeskDocked(false)
+    saveDeskDocked(false)
+  }
+
+  function handleDeskExpand() {
+    setDeskDocked(true)
+    saveDeskDocked(true)
   }
 
   async function send() {
@@ -667,7 +720,6 @@ export function Chat() {
         saveMessages(withReply)
       } else if (data.error) {
         setError(data.error)
-        // Roll back user message on hard error
         setMessages(messages)
         saveMessages(messages)
       }
@@ -688,55 +740,120 @@ export function Chat() {
     setInput('')
   }
 
+  // Shared ChatContent props
+  const chatContentProps = {
+    messages,
+    loading,
+    error,
+    input,
+    onInputChange: setInput,
+    onSend: send,
+    onNewChat: handleNewChat,
+    onRecClick: handleOpenRec,
+  }
+
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
     <>
-      {/* Floating button — hidden when chat is open */}
-      {!isChatOpen && (
-        <button
-          onClick={handleOpenChat}
-          aria-label="Ask Pat"
-          style={{
-            position: 'fixed',
-            bottom: 'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
-            right: '24px',
-            width: '56px',
-            height: '56px',
-            borderRadius: '50%',
-            background: 'var(--balance)',
-            border: 'none',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 999,
-            boxShadow: '0 2px 12px rgba(0,0,0,0.18)',
-            color: '#fff',
-          }}
-        >
-          <MessageCircle size={24} />
-        </button>
+      {isDesktop ? (
+        // ── Desktop layout ──────────────────────────────────────────────────
+        deskDocked ? (
+          // Docked right panel
+          <div
+            id="pl-chat-panel"
+            style={{
+              position: 'fixed',
+              top: '52px', // below the sticky header
+              right: 0,
+              width: '380px',
+              height: 'calc(100dvh - 52px)',
+              background: 'var(--bg)',
+              borderLeft: '1px solid var(--line)',
+              display: 'flex',
+              flexDirection: 'column',
+              zIndex: 500,
+            }}
+          >
+            <ChatContent
+              {...chatContentProps}
+              onClose={handleDeskCollapse}
+              isDesktopPanel={true}
+            />
+          </div>
+        ) : (
+          // Collapsed: labeled pill at bottom-right
+          <button
+            onClick={handleDeskExpand}
+            aria-label="Open Ask Pat chat"
+            style={{
+              position: 'fixed',
+              bottom: 'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
+              right: '24px',
+              height: '56px',
+              paddingLeft: '16px',
+              paddingRight: '20px',
+              borderRadius: '99px',
+              background: 'var(--balance)',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              zIndex: 999,
+              boxShadow: '0 2px 12px rgba(0,0,0,0.18)',
+              color: '#fff',
+              fontSize: '0.9rem',
+              fontWeight: 600,
+            }}
+          >
+            <MessageCircle size={20} />
+            Ask Pat
+          </button>
+        )
+      ) : (
+        // ── Mobile layout ───────────────────────────────────────────────────
+        <>
+          {/* Floating round button — hidden when modal is open */}
+          {!isChatOpen && (
+            <button
+              onClick={handleOpenChat}
+              aria-label="Ask Pat"
+              style={{
+                position: 'fixed',
+                bottom: 'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
+                right: '24px',
+                width: '56px',
+                height: '56px',
+                borderRadius: '50%',
+                background: 'var(--balance)',
+                border: 'none',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 999,
+                boxShadow: '0 2px 12px rgba(0,0,0,0.18)',
+                color: '#fff',
+              }}
+            >
+              <MessageCircle size={24} />
+            </button>
+          )}
+
+          {/* Full-screen chat modal */}
+          {isChatOpen && (
+            <Modal label="Ask Pat" onClose={handleCloseChat} zIndex={1000}>
+              <ChatContent
+                {...chatContentProps}
+                onClose={handleCloseChat}
+              />
+            </Modal>
+          )}
+        </>
       )}
 
-      {/* Chat overlay */}
-      {isChatOpen && (
-        <Modal label="Ask Pat" onClose={handleCloseChat} zIndex={1000}>
-          <ChatContent
-            messages={messages}
-            loading={loading}
-            error={error}
-            input={input}
-            onInputChange={setInput}
-            onSend={send}
-            onNewChat={handleNewChat}
-            onClose={handleCloseChat}
-            onRecClick={handleOpenRec}
-          />
-        </Modal>
-      )}
-
-      {/* Rec detail overlay — stacked on top of chat */}
+      {/* Rec detail overlay — full-screen Modal on both desktop and mobile */}
       {openRecData && (
         <Modal label={openRecData.name} onClose={handleCloseRec} zIndex={1001}>
           <RecDetailContent data={openRecData} onClose={handleCloseRec} />

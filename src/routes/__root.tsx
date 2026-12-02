@@ -14,13 +14,21 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      // interactive-widget=resizes-content makes iOS resize the layout
+      // viewport instead of overlaying the keyboard, so position:fixed
+      // elements (the modal) track the visual viewport correctly.
+      { name: 'viewport', content: 'width=device-width, initial-scale=1, interactive-widget=resizes-content' },
       ...seo({ title: "Patrick's List — Tempe, AZ" }),
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
       { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
       { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
+      // Favicon chain: SVG (auto dark/light), ICO fallback, Apple touch, manifest
+      { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+      { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      { rel: 'manifest', href: '/site.webmanifest' },
     ],
   }),
   component: RootLayout,
@@ -33,7 +41,23 @@ function RootLayout() {
         <HeadContent />
       </head>
       <body>
-        <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
+        {/*
+          id="page-root" — targeted by Modal.tsx for inert management.
+          The inert attribute is set when any modal is open, preventing
+          background inputs from being focusable (stops iOS form-nav bar).
+          --pl-panel-w is set by Chat.tsx to 380px when the desktop panel
+          is docked, shifting the content left of the panel.
+        */}
+        <div
+          id="page-root"
+          style={{
+            minHeight: '100dvh',
+            display: 'flex',
+            flexDirection: 'column',
+            paddingRight: 'var(--pl-panel-w, 0px)',
+            transition: 'padding-right 0.2s',
+          }}
+        >
           <Outlet />
         </div>
         <Scripts />
