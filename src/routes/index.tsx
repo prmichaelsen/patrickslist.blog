@@ -1,25 +1,17 @@
 import React, { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { listRecommendations, categoryCounts } from '~/utils/db'
 import { CATEGORY_LABELS } from '~/utils/types'
 import { Layout } from '~/components/Layout'
 import { RecCard } from '~/components/RecCard'
 import { ChatBox } from '~/components/ChatBox'
 import { seo } from '~/utils/seo'
+import { getHomeDataFn } from '~/utils/serverFns'
 
 export const Route = createFileRoute('/')({
   head: () => ({
     meta: seo({ title: "Patrick's List — Tempe, AZ" }),
   }),
-  loader: async () => {
-    const env = globalThis.__env__
-    if (!env) throw new Error('No env')
-    const [recs, cats] = await Promise.all([
-      listRecommendations(env.DB),
-      categoryCounts(env.DB),
-    ])
-    return { recs, cats }
-  },
+  loader: async () => getHomeDataFn(),
   component: HomePage,
 })
 

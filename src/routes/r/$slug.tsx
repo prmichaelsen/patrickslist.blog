@@ -1,9 +1,9 @@
 import React from 'react'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { getRecommendation } from '~/utils/db'
 import { CATEGORY_LABELS } from '~/utils/types'
 import { Layout } from '~/components/Layout'
 import { seo } from '~/utils/seo'
+import { getRecBySlugFn } from '~/utils/serverFns'
 
 export const Route = createFileRoute('/r/$slug')({
   head: ({ loaderData }: { loaderData?: { name?: string; excerpt?: string | null } }) => ({
@@ -12,9 +12,7 @@ export const Route = createFileRoute('/r/$slug')({
       : seo({ title: "Not found — Patrick's List" }),
   }),
   loader: async ({ params }) => {
-    const env = globalThis.__env__
-    if (!env) throw new Error('No env')
-    const rec = await getRecommendation(env.DB, params.slug)
+    const rec = await getRecBySlugFn({ data: { slug: params.slug } })
     if (!rec) throw notFound()
     return rec
   },
