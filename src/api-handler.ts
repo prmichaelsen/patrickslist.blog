@@ -227,6 +227,7 @@ async function handleChat(
   const listContext = recs.map(r =>
     `[${r.category.toUpperCase()}] ${r.name}${r.address ? ` — ${r.address}` : ''}` +
     `\nSlug: ${r.slug}` +
+    (r.tags?.length ? `\nTags: ${r.tags.join(', ')}` : '') +
     (r.excerpt ? `\nSummary: ${r.excerpt}` : '') +
     (r.body_md ? `\nNotes: ${r.body_md.slice(0, 300)}` : ''),
   ).join('\n\n')
@@ -329,6 +330,7 @@ interface GatewayResult {
   inputTokens:   number
   outputTokens:  number
   costUsd:       number
+  stopReason:    string | null
 }
 
 /**
@@ -372,8 +374,9 @@ async function callGateway(
   const outputTokens = body.usage?.output_tokens ?? 0
   const costUsd      = (inputTokens / 1_000_000) * COST_PER_INPUT_MTOK +
                        (outputTokens / 1_000_000) * COST_PER_OUTPUT_MTOK
+  const stopReason   = body.stop_reason ?? null
 
-  return { text: textBlock.text, inputTokens, outputTokens, costUsd }
+  return { text: textBlock.text, inputTokens, outputTokens, costUsd, stopReason }
 }
 
 // ── AI search handler ─────────────────────────────────────────────────────────
@@ -422,17 +425,19 @@ async function handleSearchAi(
     return json({ recs: [], cached: false, capped: true })
   }
 
-  // Load published recs for context
+  // Load published recs for context (includes tags)
   const recs = await listAllForChat(env.DB)
   const listContext = recs.map(r =>
     `Slug: ${r.slug} | ${r.category.toUpperCase()} | ${r.name}` +
     (r.address ? ` — ${r.address}` : '') +
-    (r.excerpt  ? ` | ${r.excerpt}` : ''),
+    (r.excerpt  ? ` | ${r.excerpt}` : '') +
+    (r.tags?.length ? ` | Tags: ${r.tags.join(', ')}` : '') +
+    (r.body_md  ? `\n  Notes: ${r.body_md.slice(0, 200)}` : ''),
   ).join('\n')
 
   const systemPrompt = `You are a smart search engine for Patrick's neighborhood recommendations near Priest & University, Tempe AZ.
 
-Given a search query, return the most relevant recommendations from the list below. Each entry has a slug, category, name, and optional address/excerpt.
+Given a search query, return the most relevant recommendations from the list below. Each entry has a slug, category, name, optional address/excerpt, tags, and notes.
 
 RECOMMENDATIONS:
 ${listContext}
@@ -441,18 +446,23 @@ Return valid JSON only — no markdown, no prose outside the JSON:
 {"recs":[{"slug":"<exact-slug>","name":"<exact-name>","reason":"<one sentence why this matches the query>"}]}
 
 Rules:
-- Return at most 5 recs.
-- Return only recs genuinely relevant to the query.
-- If nothing matches, return {"recs":[]}.
+- Return up to 5 recs, ranked best-first.
+- Include loosely-related matches with an honest reason (e.g. "a laid-back neighborhood bar, closest thing to a dive here").
+- Return empty recs ("recs":[]) only when nothing is even loosely relevant.
 - Slugs and names must be exact from the list above.
 - One-line reason: concrete and specific, like "Great place to study with wifi" or "Live music most nights".`
 
   let result: GatewayResult
   try {
-    result = await callGateway(env.GATEWAY_TOKEN, systemPrompt, `Search query: "${norm}"`, 384)
+    result = await callGateway(env.GATEWAY_TOKEN, systemPrompt, `Search query: "${norm}"`, 1500)
   } catch (e) {
     console.error('[search-ai] gateway error:', e)
     return json({ recs: [], cached: false, error: 'unavailable' }, 503)
+  }
+
+  if (result.stopReason === 'max_tokens') {
+    console.warn('[search-ai] hit max_tokens — response may be truncated; returning empty')
+    return json({ recs: [], cached: false, error: 'truncated' }, 503)
   }
 
   // Record cost (shared monthly cap)
@@ -463,11 +473,13 @@ Rules:
     input_tokens:   result.inputTokens,
     output_tokens:  result.outputTokens,
     cost_usd:       result.costUsd,
+    stop_reason:    result.stopReason,
     monthly_total:  monthlyCost + result.costUsd,
   }))
 
   // Parse structured response
   let aiRecs: AiSearchRec[] = []
+  let parsedOk = false
   try {
     const raw     = result.text.trim()
     const cleaned = raw.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '').trim()
@@ -478,11 +490,15 @@ Rules:
         r && typeof r.slug === 'string' && typeof r.name === 'string' &&
         typeof r.reason === 'string' && validSlugs.has(r.slug),
       ).slice(0, 5)
+      parsedOk = true  // JSON was valid; recs may be empty (genuine empty result)
     }
-  } catch { /* non-JSON fallback: return empty */ }
+  } catch { /* non-JSON — do NOT cache the failure */ }
 
-  // Cache in KV (24h)
-  await env.KV.put(cacheKey, JSON.stringify(aiRecs), { expirationTtl: KV_SEARCH_TTL_S })
+  // Cache in KV (24h) ONLY when parse succeeded (empty list from genuine
+  // "nothing matches" is fine to cache; a parse failure is not)
+  if (parsedOk) {
+    await env.KV.put(cacheKey, JSON.stringify(aiRecs), { expirationTtl: KV_SEARCH_TTL_S })
+  }
 
   return json({ recs: aiRecs, cached: false })
 }

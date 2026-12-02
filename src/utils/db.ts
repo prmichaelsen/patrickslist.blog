@@ -70,17 +70,23 @@ export async function getRecommendation(
   }
 }
 
-/** Fetch all published recommendations for the AI chat context. */
+/** Fetch all published recommendations for the AI chat context (includes tags). */
 export async function listAllForChat(db: D1Database): Promise<Recommendation[]> {
   const { results } = await db
     .prepare(`
-      SELECT r.id, r.name, r.slug, r.category, r.excerpt, r.body_md, r.address, r.external_url
+      SELECT r.id, r.name, r.slug, r.category, r.excerpt, r.body_md, r.address, r.external_url,
+             GROUP_CONCAT(rt.tag) AS tags_csv
       FROM recommendations r
+      LEFT JOIN recommendation_tags rt ON rt.recommendation_id = r.id
       WHERE r.status = 'published'
+      GROUP BY r.id
       ORDER BY r.category ASC, r.name ASC
     `)
-    .all<Recommendation>()
-  return results
+    .all<Recommendation & { tags_csv: string | null }>()
+  return results.map(row => ({
+    ...row,
+    tags: row.tags_csv ? row.tags_csv.split(',') : [],
+  }))
 }
 
 /** Category counts for published recommendations. */
