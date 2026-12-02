@@ -359,16 +359,8 @@ function HomePage() {
         />
       </div>
 
-      {/* AI badge row — always rendered when query qualifies; never jumps */}
-      <AiBadgeRow
-        state={aiState}
-        showing={aiShowing}
-        onShow={() => setAiShowing(s => !s)}
-        query={q}
-      />
-
       {/* Category filters */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '20px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
         <button
           onClick={() => setCategory('')}
           style={{
@@ -405,6 +397,14 @@ function HomePage() {
           </button>
         ))}
       </div>
+
+      {/* AI badge row — below category chips; always rendered when query qualifies; never jumps */}
+      <AiBadgeRow
+        state={aiState}
+        showing={aiShowing}
+        onShow={() => setAiShowing(s => !s)}
+        query={q}
+      />
 
       {/* Results */}
       {displayList.length === 0 ? (

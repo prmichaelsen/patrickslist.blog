@@ -189,7 +189,14 @@ const BADGE_PAGE_HTML = `<!DOCTYPE html>
     <input id="search" type="search" placeholder="Search…"
       style="width:100%;padding:10px 14px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--surface);margin-bottom:12px;" />
 
-    <!-- AI badge row: shown when query qualifies (≥3 chars), hidden when empty -->
+    <!-- Category filter chips: always visible, sits between search and badge -->
+    <div id="category-filters" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+      <button style="padding:5px 14px;border-radius:99px;border:1px solid var(--balance);background:var(--balance);color:#fff;font-size:0.8rem;font-weight:500;cursor:pointer;">All</button>
+      <button style="padding:5px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:0.8rem;font-weight:500;cursor:pointer;">Food</button>
+      <button style="padding:5px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:0.8rem;font-weight:500;cursor:pointer;">Drink</button>
+    </div>
+
+    <!-- AI badge row: shown when query qualifies (≥3 chars), hidden when empty; below chips -->
     <div id="ai-badge-row" data-testid="ai-badge-row" aria-live="polite"
       style="max-height:0px;opacity:0;overflow:hidden;transition:max-height 150ms ease,opacity 150ms ease;margin-bottom:0px;">
       <div id="ai-badge-inner" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);min-height:40px;">
@@ -277,7 +284,7 @@ test.describe('AI badge layout invariants', () => {
     await page.fill('#search', 'coffee')
     await page.waitForTimeout(50)
 
-    // Top should shift down when badge appears (badge above list)
+    // Top should shift down when badge appears (badge below chips, above list)
     const topWithBadge = await page.$eval(
       '[data-testid="results-list"]',
       el => el.getBoundingClientRect().top,
