@@ -21,7 +21,7 @@ import React, {
   useEffect,
   useRef,
 } from 'react'
-import { MessageCircle, ChevronRight, ChevronDown, X, Send } from 'lucide-react'
+import { MessageCircle, ChevronRight, ChevronDown, X, Send, Beer, Music, Mountain } from 'lucide-react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { Modal } from './Modal'
 import type { Recommendation } from '~/utils/types'
@@ -319,6 +319,17 @@ function RecDetailContent({
 
 // ── Chat content ──────────────────────────────────────────────────────────────
 
+const WELCOME_TEXT =
+  "Hi, I'm Pat. I can provide you local recommendations for Tempe, " +
+  "just tell me what you like to do or ask for specific recommendations " +
+  "and I'll help point you in the right direction!"
+
+const EXAMPLE_BADGES: { label: string; Icon: React.ComponentType<{ size: number }> }[] = [
+  { label: 'Craft beers', Icon: Beer },
+  { label: 'Music venues', Icon: Music },
+  { label: 'Outdoors', Icon: Mountain },
+]
+
 function ChatContent({
   messages,
   loading,
@@ -326,6 +337,7 @@ function ChatContent({
   input,
   onInputChange,
   onSend,
+  onBadgeTap,
   onNewChat,
   onClose,
   onRecClick,
@@ -337,6 +349,7 @@ function ChatContent({
   input: string
   onInputChange: (val: string) => void
   onSend: () => void
+  onBadgeTap: (text: string) => void
   onNewChat: () => void
   onClose: () => void
   onRecClick: (slug: string, name: string) => void
@@ -436,9 +449,50 @@ function ChatContent({
         }}
       >
         {messages.length === 0 && !loading && (
-          <p style={{ color: 'var(--muted)', fontSize: '0.9rem', textAlign: 'center', marginTop: '32px' }}>
-            Ask anything about the neighborhood.
-          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
+            {/* Welcome bubble — static, not persisted */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+              <div style={{
+                maxWidth:     '85%',
+                background:   'var(--surface)',
+                color:        'var(--ink)',
+                borderRadius: '14px 14px 14px 2px',
+                padding:      '8px 12px',
+                fontSize:     '0.9rem',
+                lineHeight:   1.5,
+                border:       '1px solid var(--line)',
+              }}>
+                {WELCOME_TEXT}
+              </div>
+            </div>
+            {/* Example badges — tap sends immediately */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingLeft: '2px' }}>
+              {EXAMPLE_BADGES.map(({ label, Icon }) => (
+                <button
+                  key={label}
+                  onClick={() => onBadgeTap(label)}
+                  style={{
+                    display:      'flex',
+                    alignItems:   'center',
+                    gap:          '6px',
+                    padding:      '0 14px',
+                    height:       '40px',
+                    borderRadius: '99px',
+                    border:       '1px solid var(--balance)',
+                    background:   'transparent',
+                    color:        'var(--balance)',
+                    fontSize:     '0.85rem',
+                    fontWeight:   500,
+                    cursor:       'pointer',
+                    whiteSpace:   'nowrap',
+                  }}
+                >
+                  <Icon size={15} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         {messages.map((msg, i) => (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
@@ -743,10 +797,10 @@ export function Chat() {
     saveDeskDocked(true)
   }
 
-  async function send() {
-    const text = input.trim()
+  async function send(override?: string) {
+    const text = override ?? input.trim()
     if (!text || loading) return
-    setInput('')
+    if (!override) setInput('')
     setError(null)
 
     const newUserMsg: Message = { role: 'user', text }
@@ -815,7 +869,8 @@ export function Chat() {
     error,
     input,
     onInputChange: setInput,
-    onSend:        send,
+    onSend:        () => send(),
+    onBadgeTap:    (text: string) => send(text),
     onNewChat:     handleNewChat,
     onRecClick:    handleOpenRec,
   }
