@@ -17,7 +17,7 @@ export const Route = createRootRoute({
       // interactive-widget=resizes-content makes iOS resize the layout
       // viewport instead of overlaying the keyboard, so position:fixed
       // elements (the modal) track the visual viewport correctly.
-      { name: 'viewport', content: 'width=device-width, initial-scale=1, interactive-widget=resizes-content' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       ...seo({ title: "Patrick's List — Tempe, AZ" }),
     ],
     links: [
@@ -42,10 +42,8 @@ function RootLayout() {
       </head>
       <body>
         {/*
-          id="page-root" — targeted by Modal.tsx for inert management.
-          The inert attribute is set when any modal is open, preventing
-          background inputs from being focusable (stops iOS form-nav bar).
-          --pl-panel-w is set by Chat.tsx to 380px when the desktop panel
+          id="page-root" — layout wrapper.
+          --pl-panel-w is set by Chat.tsx to panelW when the desktop panel
           is docked, shifting the content left of the panel.
         */}
         <div

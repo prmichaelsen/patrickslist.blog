@@ -1,7 +1,6 @@
-// Floating "Ask Pat" button + full-screen chat overlay + rec-detail overlay.
-// Self-contained: manages all chat and overlay state internally.
+// Floating "Ask Pat" button + desktop docked panel + rec-detail overlay.
+// Self-contained: manages desktop panel state and rec-detail overlay.
 // Requires <div id="modal-root" /> in the page (see __root.tsx).
-// Requires id="page-root" on the main content wrapper (for inert management).
 //
 // Desktop (>=1024px):
 //   Default: docked right panel (380px default, resizable 320–640px),
@@ -12,17 +11,18 @@
 //   Drag handle on the left edge resizes the panel.
 //
 // Mobile (<1024px):
-//   Round floating button opens a full-screen Modal.
-//   iOS keyboard fix: Modal owns scroll-lock + --vvh (see Modal.tsx).
+//   Round floating button NAVIGATES to /ask — a real page (100dvh flex
+//   column, Cleanbook pattern). No overlay, no body scroll lock.
+//   Button hides when already on /ask.
+//   Rec detail on mobile is owned by /ask itself.
 
 import React, {
   useState,
   useEffect,
   useRef,
-  useCallback,
-  useReducer,
 } from 'react'
-import { MessageCircle, ChevronDown, ChevronRight, X, Send } from 'lucide-react'
+import { MessageCircle, ChevronRight, ChevronDown, X, Send } from 'lucide-react'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { Modal } from './Modal'
 import type { Recommendation } from '~/utils/types'
 
@@ -47,7 +47,7 @@ function readDeskDocked(): boolean {
 }
 
 function saveDeskDocked(v: boolean) {
-  try { localStorage.setItem(LS_DESK_KEY, String(v)) } catch {}
+  try { localStorage.setItem(LS_DESK_KEY, String(v)) } catch { /* ignore */ }
 }
 
 function readPanelW(): number {
@@ -63,7 +63,7 @@ function readPanelW(): number {
 }
 
 function savePanelW(w: number) {
-  try { localStorage.setItem(LS_PANEL_W_KEY, String(w)) } catch {}
+  try { localStorage.setItem(LS_PANEL_W_KEY, String(w)) } catch { /* ignore */ }
 }
 
 function panelMaxW(): number {
@@ -106,7 +106,7 @@ function loadMessages(): Message[] {
 }
 
 function saveMessages(msgs: Message[]) {
-  try { localStorage.setItem(STORAGE_MESSAGES, JSON.stringify(msgs)) } catch {}
+  try { localStorage.setItem(STORAGE_MESSAGES, JSON.stringify(msgs)) } catch { /* ignore */ }
 }
 
 function loadSession(): string | null {
@@ -114,14 +114,14 @@ function loadSession(): string | null {
 }
 
 function saveSession(id: string) {
-  try { localStorage.setItem(STORAGE_SESSION, id) } catch {}
+  try { localStorage.setItem(STORAGE_SESSION, id) } catch { /* ignore */ }
 }
 
 function clearStorage() {
   try {
     localStorage.removeItem(STORAGE_MESSAGES)
     localStorage.removeItem(STORAGE_SESSION)
-  } catch {}
+  } catch { /* ignore */ }
 }
 
 // ── Text rendering with inline rec links ─────────────────────────────────────
@@ -574,14 +574,17 @@ function ChatContent({
 // ── Main Chat component ───────────────────────────────────────────────────────
 
 export function Chat() {
-  // Mobile modal state
-  const [isChatOpen,  setIsChatOpen]  = useState(false)
-  const [openRecData, setOpenRecData] = useState<OpenRecData | null>(null)
+  const navigate     = useNavigate()
+  const routerState  = useRouterState()
+  const isOnAskPage  = routerState.location.pathname === '/ask'
 
   // Desktop panel state (hydrated from localStorage after mount)
   const [isDesktop, setIsDesktop]   = useState(false)
   const [deskDocked, setDeskDocked] = useState(true)
   const [panelW, setPanelW]         = useState(PANEL_DEFAULT_W)
+
+  // Desktop-only rec detail overlay
+  const [openRecData, setOpenRecData] = useState<OpenRecData | null>(null)
 
   // Drag handle state
   const dragRef     = useRef<{ startX: number; startW: number; lastW: number } | null>(null)
@@ -595,13 +598,14 @@ export function Chat() {
   const [loading,   setLoading]   = useState(false)
   const [error,     setError]     = useState<string | null>(null)
 
-  // Hydrate after mount (localStorage + viewport width are not available on server)
+  // Hydrate after mount (localStorage + viewport width are unavailable on server).
+  // The mount-only [] effect is the correct SSR-safe pattern for client-only state.
   useEffect(() => {
-    setMessages(loadMessages())
-    setSessionId(loadSession())
-    setIsDesktop(window.innerWidth >= DESKTOP_BP)
-    setDeskDocked(readDeskDocked())
-    setPanelW(readPanelW())
+    setMessages(loadMessages())   // eslint-disable-line react-hooks/set-state-in-effect
+    setSessionId(loadSession())   // eslint-disable-line react-hooks/set-state-in-effect
+    setIsDesktop(window.innerWidth >= DESKTOP_BP) // eslint-disable-line react-hooks/set-state-in-effect
+    setDeskDocked(readDeskDocked()) // eslint-disable-line react-hooks/set-state-in-effect
+    setPanelW(readPanelW())         // eslint-disable-line react-hooks/set-state-in-effect
 
     function checkWidth() {
       setIsDesktop(window.innerWidth >= DESKTOP_BP)
@@ -636,19 +640,13 @@ export function Chat() {
     }
   }, [isDragging])
 
-  // Browser history integration: back button closes top overlay
-  const isChatOpenRef  = useRef(false)
+  // Browser history integration: back button closes desktop rec detail
   const openRecDataRef = useRef<OpenRecData | null>(null)
-  useEffect(() => { isChatOpenRef.current  = isChatOpen  }, [isChatOpen])
   useEffect(() => { openRecDataRef.current = openRecData }, [openRecData])
 
   useEffect(() => {
     function onPop() {
-      if (openRecDataRef.current) {
-        setOpenRecData(null)
-      } else if (isChatOpenRef.current) {
-        setIsChatOpen(false)
-      }
+      if (openRecDataRef.current) { setOpenRecData(null) }
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -716,14 +714,8 @@ export function Chat() {
 
   // ── Chat handlers ──────────────────────────────────────────────────────────
 
-  function handleOpenChat() {
-    setIsChatOpen(true)
-    history.pushState({ layer: 'chat' }, '')
-  }
-
-  function handleCloseChat() {
-    if (openRecData) return // rec detail closes first
-    history.back()
+  function handleMobileOpenChat() {
+    void navigate({ to: '/ask' })
   }
 
   async function handleOpenRec(slug: string, name: string) {
@@ -968,48 +960,37 @@ export function Chat() {
         )
       ) : (
         // ── Mobile layout ───────────────────────────────────────────────────
-        <>
-          {/* Floating round button — hidden when modal is open */}
-          {!isChatOpen && (
-            <button
-              onClick={handleOpenChat}
-              aria-label="Ask Pat"
-              style={{
-                position:     'fixed',
-                bottom:       'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
-                right:        '24px',
-                width:        '56px',
-                height:       '56px',
-                borderRadius: '50%',
-                background:   'var(--balance)',
-                border:       'none',
-                cursor:       'pointer',
-                display:      'flex',
-                alignItems:   'center',
-                justifyContent:'center',
-                zIndex:       999,
-                boxShadow:    '0 2px 12px rgba(0,0,0,0.18)',
-                color:        '#fff',
-              }}
-            >
-              <MessageCircle size={24} />
-            </button>
-          )}
-
-          {/* Full-screen chat modal — Modal.tsx owns scroll-lock + --vvh */}
-          {isChatOpen && (
-            <Modal label="Ask Pat" onClose={handleCloseChat} zIndex={1000}>
-              <ChatContent
-                {...chatContentProps}
-                onClose={handleCloseChat}
-              />
-            </Modal>
-          )}
-        </>
+        // Floating button navigates to /ask — a real page (Cleanbook pattern).
+        // Button hidden when already on /ask.
+        !isOnAskPage && (
+          <button
+            onClick={handleMobileOpenChat}
+            aria-label="Ask Pat"
+            style={{
+              position:      'fixed',
+              bottom:        'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
+              right:         '24px',
+              width:         '56px',
+              height:        '56px',
+              borderRadius:  '50%',
+              background:    'var(--balance)',
+              border:        'none',
+              cursor:        'pointer',
+              display:       'flex',
+              alignItems:    'center',
+              justifyContent:'center',
+              zIndex:        999,
+              boxShadow:     '0 2px 12px rgba(0,0,0,0.18)',
+              color:         '#fff',
+            }}
+          >
+            <MessageCircle size={24} />
+          </button>
+        )
       )}
 
-      {/* Rec detail overlay — full-screen Modal on both desktop and mobile */}
-      {openRecData && (
+      {/* Rec detail overlay — desktop only. Mobile rec detail is owned by /ask. */}
+      {isDesktop && openRecData && (
         <Modal label={openRecData.name} onClose={handleCloseRec} zIndex={1001}>
           <RecDetailContent data={openRecData} onClose={handleCloseRec} />
         </Modal>

@@ -135,6 +135,7 @@ async function verifyTurnstile(
 async function handleChat(
   request: Request,
   env: Env,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _ctx: ExecutionContext,
 ): Promise<Response> {
   if (!env.GATEWAY_TOKEN || env.CHAT_ENABLED !== '1') {

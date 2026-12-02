@@ -18,10 +18,6 @@ function HomePage() {
   const { recs, cats } = Route.useLoaderData()
   const [q, setQ]           = useState('')
   const [category, setCategory] = useState('')
-  const chatEnabled = typeof window !== 'undefined'
-    ? document.cookie.includes('chat_enabled=1') || true  // show by default
-    : true
-
   const filtered = recs.filter(r => {
     if (category && r.category !== category) return false
     if (q) {
