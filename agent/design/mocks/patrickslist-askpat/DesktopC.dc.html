@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desktop option C: Ask Pat docked side panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1f5fb8}a:hover{color:#0f2436}
+</style>
+</helmet>
+<div style="width: 1200px; height: 720px; overflow: hidden; background: #f1f6f9; color: #0f2436; font-family: Figtree, system-ui, sans-serif; display: flex;">
+  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+    <header style="height: 64px; box-sizing: border-box; padding: 0 40px; background: #ffffff; border-bottom: 1px solid #d3dee7; display: flex; align-items: center;">
+      <span style="font-size: 20px; font-weight: 700;">Patrick's list</span>
+    </header>
+    <div style="padding: 24px 40px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;">
+      <div style="background: #ffffff; border: 1px solid #d3dee7; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px;"><span style="font-weight: 600; font-size: 17px;">Chino Bandido</span><span style="font-size: 14px; color: #577085;">Mexican-Chinese fusion. My top food recommendation in all of Phoenix.</span></div>
+      <div style="background: #ffffff; border: 2px solid #1f5fb8; border-radius: 12px; padding: 15px; display: flex; flex-direction: column; gap: 6px;"><span style="font-weight: 600; font-size: 17px;">Coffee Cartel</span><span style="font-size: 14px; color: #577085;">Locally owned. Good coffee, great for studying. No pressure.</span></div>
+      <div style="background: #ffffff; border: 1px solid #d3dee7; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px;"><span style="font-weight: 600; font-size: 17px;">Casey Moore's Oyster House</span><span style="font-size: 14px; color: #577085;">Neighborhood classic. Daytime drinks, big shaded patio.</span></div>
+      <div style="background: #ffffff; border: 2px solid #1f5fb8; border-radius: 12px; padding: 15px; display: flex; flex-direction: column; gap: 6px;"><span style="font-weight: 600; font-size: 17px;">Snakes and Lattes</span><span style="font-size: 14px; color: #577085;">Board game cafe. Good drinks, surprisingly good vegetarian food.</span></div>
+      <div style="background: #ffffff; border: 1px solid #d3dee7; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px;"><span style="font-weight: 600; font-size: 17px;">Spinato's Pizza</span><span style="font-size: 14px; color: #577085;">Legendary Tempe pizza. Sweet sauce, thin crust.</span></div>
+      <div style="background: #ffffff; border: 1px solid #d3dee7; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px;"><span style="font-weight: 600; font-size: 17px;">Haji Baba</span><span style="font-size: 14px; color: #577085;">Middle Eastern restaurant and grocery. Best falafel plate around.</span></div>
+    </div>
+  </div>
+
+  <aside aria-label="Ask Pat" style="width: 380px; flex-shrink: 0; background: #ffffff; border-left: 1px solid #d3dee7; display: flex; flex-direction: column;">
+    <div style="height: 64px; box-sizing: border-box; padding: 0 12px 0 20px; border-bottom: 1px solid #d3dee7; display: flex; align-items: center; justify-content: space-between;">
+      <h2 style="margin: 0; font-size: 18px; font-weight: 700;">Ask Pat</h2>
+      <button type="button" aria-label="Collapse chat" style="width: 40px; height: 40px; border: none; background: none; color: #0f2436; cursor: pointer; display: flex; align-items: center; justify-content: center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+    </div>
+    <div style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #f7fafc;">
+      <div style="align-self: flex-end; max-width: 85%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: #1f5fb8; color: #ffffff; font-size: 15px; line-height: 1.4;">Where can I get good coffee and work for a few hours?</div>
+      <p style="margin: 0; align-self: flex-start; max-width: 90%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: #ffffff; border: 1px solid #d3dee7; font-size: 15px; line-height: 1.45;"><a href="#coffee-cartel" style="font-weight: 600;">Coffee Cartel</a> is the one I'd point you to. If you'd rather mix work with a break, <a href="#snakes" style="font-weight: 600;">Snakes and Lattes</a> has good drinks and board games.</p>
+    </div>
+    <div style="padding: 12px; border-top: 1px solid #d3dee7; display: flex; gap: 8px;">
+      <label for="side-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">Message</label>
+      <input id="side-input" type="text" placeholder="Ask about food, drinks, coffee..." style="flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 14px; border-radius: 20px; border: 1px solid #d3dee7; background: #f1f6f9; color: #0f2436;">
+      <button type="button" aria-label="Send" style="width: 44px; height: 44px; border-radius: 50%; border: none; background: #1f5fb8; color: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg></button>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":720}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
