@@ -1,20 +1,23 @@
 import React from 'react'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { CATEGORY_LABELS } from '~/utils/types'
+import type { Recommendation } from '~/utils/types'
 import { Layout } from '~/components/Layout'
 import { seo } from '~/utils/seo'
 import { getRecBySlugFn } from '~/utils/serverFns'
 
+type DetailLoaderData = { rec: Recommendation; mapsKey: string | null }
+
 export const Route = createFileRoute('/r/$slug')({
-  head: ({ loaderData }: { loaderData?: { name?: string; excerpt?: string | null } }) => ({
-    meta: loaderData?.name
-      ? seo({ title: `${loaderData.name} — Patrick's List`, description: loaderData.excerpt ?? undefined })
+  head: ({ loaderData }: { loaderData?: { rec?: { name?: string; excerpt?: string | null } | null } }) => ({
+    meta: loaderData?.rec?.name
+      ? seo({ title: `${loaderData.rec.name} — Patrick's List`, description: loaderData.rec.excerpt ?? undefined })
       : seo({ title: "Not found — Patrick's List" }),
   }),
-  loader: async ({ params }) => {
-    const rec = await getRecBySlugFn({ data: { slug: params.slug } })
-    if (!rec) throw notFound()
-    return rec
+  loader: async ({ params }): Promise<DetailLoaderData> => {
+    const result = await getRecBySlugFn({ data: { slug: params.slug } })
+    if (!result.rec) throw notFound()
+    return { rec: result.rec, mapsKey: result.mapsKey }
   },
   notFoundComponent: () => (
     <Layout>
@@ -39,9 +42,52 @@ function BodyText({ md }: { md: string }) {
   )
 }
 
-function DetailPage() {
-  const rec = Route.useLoaderData()!
+/** Google Maps embed + "Open in Google Maps" link.
+ *
+ * When mapsKey is present: renders an iframe in Maps Embed API place mode,
+ * free tier with no usage caps, followed by an "Open in Google Maps" link.
+ * When mapsKey is absent: renders only the "Open in Google Maps" link.
+ */
+function MapsSection({ name, address, mapsKey }: { name: string; address: string | null; mapsKey: string | null }) {
+  // Build the place query: "Name, Address" or "Name Tempe AZ" if no address.
+  const q = address ? `${name}, ${address}` : `${name} Tempe AZ`
+  const searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
 
+  return (
+    <div style={{ marginTop: '24px' }}>
+      {mapsKey && (
+        <iframe
+          title={`Map of ${name}`}
+          src={`https://www.google.com/maps/embed/v1/place?key=${mapsKey}&q=${encodeURIComponent(q)}`}
+          width="100%"
+          height="240"
+          style={{
+            border: 0,
+            borderRadius: '10px',
+            display: 'block',
+            width: '100%',
+          }}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          allowFullScreen
+        />
+      )}
+      <div style={{ marginTop: mapsKey ? '8px' : '0' }}>
+        <a
+          href={searchUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ fontSize: '0.875rem', color: 'var(--balance)' }}
+        >
+          Open in Google Maps
+        </a>
+      </div>
+    </div>
+  )
+}
+
+function DetailPage() {
+  const { rec, mapsKey } = Route.useLoaderData() as DetailLoaderData
 
   return (
     <Layout>
@@ -100,7 +146,7 @@ function DetailPage() {
                   rel="noopener noreferrer"
                   style={{ color: 'var(--balance)' }}
                 >
-                  Website / Maps
+                  Website
                 </a>
               </div>
             )}
@@ -135,6 +181,9 @@ function DetailPage() {
             <BodyText md={rec.body_md} />
           </div>
         )}
+
+        {/* Map */}
+        <MapsSection name={rec.name} address={rec.address ?? null} mapsKey={mapsKey} />
       </article>
     </Layout>
   )
