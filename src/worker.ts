@@ -12,6 +12,84 @@ declare global {
   var __env__: Env | undefined
 }
 
+const SITE_BASE = 'https://patrickslist.blog'
+
+// ── Static pages included in the sitemap ─────────────────────────────────────
+const STATIC_PAGES: Array<{ loc: string; changefreq: string; priority: string }> = [
+  { loc: '/',      changefreq: 'daily',  priority: '1.0' },
+  { loc: '/about', changefreq: 'monthly', priority: '0.6' },
+  { loc: '/ask',   changefreq: 'monthly', priority: '0.5' },
+]
+
+/** Build and return a sitemap.xml response, querying D1 for published recs. */
+async function handleSitemap(env: Env): Promise<Response> {
+  // Query all published recs: slug + updated_at
+  const { results } = await env.DB.prepare(
+    `SELECT slug, updated_at FROM recommendations WHERE status = 'published' ORDER BY published_at DESC`,
+  ).all<{ slug: string; updated_at: number }>()
+
+  const todayIso = new Date().toISOString().slice(0, 10)
+
+  const urlEntries: string[] = []
+
+  // Static pages
+  for (const page of STATIC_PAGES) {
+    urlEntries.push(
+      `  <url>\n` +
+      `    <loc>${SITE_BASE}${page.loc}</loc>\n` +
+      `    <lastmod>${todayIso}</lastmod>\n` +
+      `    <changefreq>${page.changefreq}</changefreq>\n` +
+      `    <priority>${page.priority}</priority>\n` +
+      `  </url>`,
+    )
+  }
+
+  // Recommendation detail pages
+  for (const rec of results) {
+    const lastmod = rec.updated_at
+      ? new Date(rec.updated_at * 1000).toISOString().slice(0, 10)
+      : todayIso
+    urlEntries.push(
+      `  <url>\n` +
+      `    <loc>${SITE_BASE}/r/${rec.slug}</loc>\n` +
+      `    <lastmod>${lastmod}</lastmod>\n` +
+      `    <changefreq>monthly</changefreq>\n` +
+      `    <priority>0.8</priority>\n` +
+      `  </url>`,
+    )
+  }
+
+  const xml =
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    urlEntries.join('\n') + '\n' +
+    `</urlset>\n`
+
+  return new Response(xml, {
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+    },
+  })
+}
+
+/** Return a custom robots.txt that references the sitemap. */
+function handleRobots(): Response {
+  const body = [
+    'User-agent: *',
+    'Allow: /',
+    '',
+    `Sitemap: ${SITE_BASE}/sitemap.xml`,
+  ].join('\n') + '\n'
+
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=86400',
+    },
+  })
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
@@ -19,6 +97,16 @@ export default {
     // /api/* routes handled directly (no TanStack Start overhead for data routes)
     if (url.pathname.startsWith('/api/')) {
       return handleApi(request, url, env, ctx)
+    }
+
+    // /sitemap.xml — dynamic sitemap from D1
+    if (url.pathname === '/sitemap.xml') {
+      return handleSitemap(env)
+    }
+
+    // /robots.txt — custom robots with sitemap reference
+    if (url.pathname === '/robots.txt') {
+      return handleRobots()
     }
 
     // SSR pages via TanStack Start
