@@ -5,6 +5,7 @@ dist/
 .env
 .env.*
 !.env.example
-state/*.sql
+state/
+test-results/
 *.d.db
 ledger.db
