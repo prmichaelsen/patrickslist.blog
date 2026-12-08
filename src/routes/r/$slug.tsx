@@ -42,6 +42,60 @@ function BodyText({ md }: { md: string }) {
   )
 }
 
+const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+const DAY_LABELS: Record<string, string> = {
+  mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu',
+  fri: 'Fri', sat: 'Sat', sun: 'Sun',
+}
+
+/**
+ * Displays structured hours from the hours_json field.
+ * Highlights today's day. Shows nothing if hours_json is absent or malformed.
+ */
+function HoursDisplay({ hoursJson }: { hoursJson: string | null }) {
+  if (!hoursJson) return null
+  let hours: Record<string, string>
+  try {
+    hours = JSON.parse(hoursJson)
+  } catch {
+    return null
+  }
+  const days = DAY_ORDER.filter(d => hours[d] !== undefined)
+  if (days.length === 0) return null
+  // js Date().getDay(): 0=Sun, 1=Mon ... 6=Sat → map to our keys
+  const jsDay = new Date().getDay()
+  const todayKey = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][jsDay]
+  return (
+    <div style={{ fontSize: '0.875rem', color: 'var(--muted)', display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
+      {/* clock icon */}
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }}>
+        <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.2" fill="none"/>
+        <path d="M7 4v3l2 1.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+      <div>
+        {days.map(day => {
+          const isToday = day === todayKey
+          const val = hours[day]
+          const isClosed = val === 'closed'
+          return (
+            <div key={day} style={{
+              display: 'flex',
+              gap: '8px',
+              color: isToday ? 'var(--ink)' : 'var(--muted)',
+              fontWeight: isToday ? 600 : undefined,
+            }}>
+              <span style={{ width: '32px' }}>{DAY_LABELS[day]}</span>
+              <span style={{ color: isClosed ? 'var(--muted)' : (isToday ? 'var(--ink)' : 'var(--muted)') }}>
+                {val}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /** Google Maps embed + "Open in Google Maps" link.
  *
  * When mapsKey is present: renders an iframe in Maps Embed API place mode,
@@ -138,6 +192,7 @@ function DetailPage() {
                 {rec.address}
               </div>
             )}
+            <HoursDisplay hoursJson={rec.hours_json ?? null} />
             {rec.external_url && (
               <div style={{ fontSize: '0.875rem' }}>
                 <a
