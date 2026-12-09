@@ -1,11 +1,12 @@
 import React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Layout } from '~/components/Layout'
-import { seo } from '~/utils/seo'
+import { seo, SITE_ORIGIN } from '~/utils/seo'
 
 export const Route = createFileRoute('/about')({
   head: () => ({
-    meta: seo({ title: "About — Patrick's List" }),
+    meta: seo({ title: "About — Patrick's List", url: SITE_ORIGIN + '/about' }),
+    links: [{ rel: 'canonical', href: SITE_ORIGIN + '/about' }],
   }),
   component: AboutPage,
 })

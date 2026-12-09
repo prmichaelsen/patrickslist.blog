@@ -6,13 +6,14 @@ import { CATEGORY_LABELS } from '~/utils/types'
 import type { Recommendation } from '~/utils/types'
 import { Layout } from '~/components/Layout'
 import { RecCard } from '~/components/RecCard'
-import { seo } from '~/utils/seo'
+import { seo, SITE_ORIGIN } from '~/utils/seo'
 import { getHomeDataFn } from '~/utils/serverFns'
 import { expandTags, expandTerm } from '~/data/synonyms'
 
 export const Route = createFileRoute('/')({
   head: () => ({
-    meta: seo({ title: "Patrick's List — Tempe, AZ" }),
+    meta: seo({ title: "Patrick's List — Tempe, AZ", url: SITE_ORIGIN + '/' }),
+    links: [{ rel: 'canonical', href: SITE_ORIGIN + '/' }],
   }),
   loader: async () => getHomeDataFn(),
   component: HomePage,

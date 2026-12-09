@@ -3,17 +3,29 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { CATEGORY_LABELS } from '~/utils/types'
 import type { Recommendation } from '~/utils/types'
 import { Layout } from '~/components/Layout'
-import { seo } from '~/utils/seo'
+import { seo, SITE_ORIGIN } from '~/utils/seo'
 import { getRecBySlugFn } from '~/utils/serverFns'
 
 type DetailLoaderData = { rec: Recommendation; mapsKey: string | null }
 
 export const Route = createFileRoute('/r/$slug')({
-  head: ({ loaderData }: { loaderData?: { rec?: { name?: string; excerpt?: string | null } | null } }) => ({
-    meta: loaderData?.rec?.name
-      ? seo({ title: `${loaderData.rec.name} — Patrick's List`, description: loaderData.rec.excerpt ?? undefined })
-      : seo({ title: "Not found — Patrick's List" }),
-  }),
+  head: ({
+    loaderData,
+    params,
+  }: {
+    loaderData?: { rec?: { name?: string; excerpt?: string | null } | null }
+    params: { slug: string }
+  }) => {
+    const url = `${SITE_ORIGIN}/r/${params.slug}`
+    return loaderData?.rec?.name
+      ? {
+          meta:  seo({ title: `${loaderData.rec.name} — Patrick's List`, description: loaderData.rec.excerpt ?? undefined, url, type: 'website' }),
+          links: [{ rel: 'canonical', href: url }],
+        }
+      : {
+          meta:  seo({ title: "Not found — Patrick's List" }),
+        }
+  },
   loader: async ({ params }): Promise<DetailLoaderData> => {
     const result = await getRecBySlugFn({ data: { slug: params.slug } })
     if (!result.rec) throw notFound()
@@ -26,6 +38,49 @@ export const Route = createFileRoute('/r/$slug')({
   ),
   component: DetailPage,
 })
+
+// ── Structured data ──────────────────────────────────────────────────────────
+
+/** Map patrickslist category to the most specific schema.org LocalBusiness type. */
+const SCHEMA_TYPE: Record<string, string> = {
+  food:          'FoodEstablishment',
+  drink:         'BarOrPub',
+  coffee:        'CafeOrCoffeeShop',
+  shopping:      'Store',
+  entertainment: 'EntertainmentBusiness',
+  outdoors:      'SportsActivityLocation',
+  services:      'LocalBusiness',
+  other:         'LocalBusiness',
+}
+
+function LocalBusinessJsonLd({ rec, slug }: { rec: Recommendation; slug: string }) {
+  const type = SCHEMA_TYPE[rec.category] ?? 'LocalBusiness'
+  const url  = `${SITE_ORIGIN}/r/${slug}`
+
+  // Build the structured data object — only include fields we have
+  const ld: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type':    type,
+    name:       rec.name,
+    url,
+  }
+
+  if (rec.excerpt) ld.description = rec.excerpt
+  else if (rec.body_md) ld.description = rec.body_md.slice(0, 200).trim()
+
+  if (rec.address) ld.address = { '@type': 'PostalAddress', streetAddress: rec.address }
+
+  if (rec.external_url) ld.sameAs = rec.external_url
+
+  return (
+    <script
+      type="application/ld+json"
+      // Safe: JSON.stringify escapes all HTML-unsafe characters
+      // eslint-disable-next-line react/no-danger
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }}
+    />
+  )
+}
 
 /** Very minimal Markdown renderer for the body_md field. */
 function BodyText({ md }: { md: string }) {
@@ -142,9 +197,13 @@ function MapsSection({ name, address, mapsKey }: { name: string; address: string
 
 function DetailPage() {
   const { rec, mapsKey } = Route.useLoaderData() as DetailLoaderData
+  const { slug }         = Route.useParams()
 
   return (
     <Layout>
+      {/* Structured data for search engines */}
+      <LocalBusinessJsonLd rec={rec} slug={slug} />
+
       {/* Back link */}
       <Link
         to="/"
