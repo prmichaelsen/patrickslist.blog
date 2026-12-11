@@ -1,5 +1,6 @@
 import React from 'react'
 import { Link } from '@tanstack/react-router'
+import { SiteFooter } from './SiteFooter'
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -58,10 +59,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         maxWidth:  '1180px',
         margin:    '0 auto',
         width:     '100%',
-        padding:   '0 18px 120px',
+        padding:   '0 18px 32px',
       }}>
         {children}
       </main>
+
+      <SiteFooter />
     </div>
   )
 }
