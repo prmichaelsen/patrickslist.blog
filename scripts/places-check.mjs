@@ -173,14 +173,17 @@ function cmdSetLink({ slug, value, local, sourceUrl, sourceExcerpt }) {
   const now = Date.now();
   const auditId = newId();
 
-  // Write atomically: update + audit in one batch
-  const sql = [
-    `UPDATE recommendations SET external_url = ${esc(value)}, updated_at = ${now} WHERE slug = ${esc(slug)};`,
-    `INSERT INTO place_audit (id, place, field, old, new, source_url, source_excerpt, fetched_at, written_by, created_at)`,
-    `VALUES (${esc(auditId)}, ${esc(slug)}, 'external_url', ${esc(old)}, ${esc(value)}, ${esc(sourceUrl)}, ${esc(sourceExcerpt)}, ${now}, 'places-check', ${now});`,
-  ].join('\n');
-
-  d1(sql, { local });
+  // Two separate calls — wrangler --command does not support multi-statement SQL
+  // (lesson.wrangler-d1-command-no-multistatement~bdf2a026).
+  d1(
+    `UPDATE recommendations SET external_url = ${esc(value)}, updated_at = ${now} WHERE slug = ${esc(slug)}`,
+    { local }
+  );
+  d1(
+    `INSERT INTO place_audit (id, place, field, old, new, source_url, source_excerpt, fetched_at, written_by, created_at)
+     VALUES (${esc(auditId)}, ${esc(slug)}, 'external_url', ${esc(old)}, ${esc(value)}, ${esc(sourceUrl)}, ${esc(sourceExcerpt)}, ${now}, 'places-check', ${now})`,
+    { local }
+  );
   console.log(`set-link: '${slug}' external_url updated`);
   console.log(`  old: ${old}`);
   console.log(`  new: ${value}`);
@@ -220,13 +223,17 @@ function cmdSetHours({ slug, value, local, sourceUrl, sourceExcerpt }) {
   const now = Date.now();
   const auditId = newId();
 
-  const sql = [
-    `UPDATE recommendations SET hours_json = ${esc(normalized)}, updated_at = ${now} WHERE slug = ${esc(slug)};`,
-    `INSERT INTO place_audit (id, place, field, old, new, source_url, source_excerpt, fetched_at, written_by, created_at)`,
-    `VALUES (${esc(auditId)}, ${esc(slug)}, 'hours_json', ${esc(old)}, ${esc(normalized)}, ${esc(sourceUrl)}, ${esc(sourceExcerpt)}, ${now}, 'places-check', ${now});`,
-  ].join('\n');
-
-  d1(sql, { local });
+  // Two separate calls — wrangler --command does not support multi-statement SQL
+  // (lesson.wrangler-d1-command-no-multistatement~bdf2a026).
+  d1(
+    `UPDATE recommendations SET hours_json = ${esc(normalized)}, updated_at = ${now} WHERE slug = ${esc(slug)}`,
+    { local }
+  );
+  d1(
+    `INSERT INTO place_audit (id, place, field, old, new, source_url, source_excerpt, fetched_at, written_by, created_at)
+     VALUES (${esc(auditId)}, ${esc(slug)}, 'hours_json', ${esc(old)}, ${esc(normalized)}, ${esc(sourceUrl)}, ${esc(sourceExcerpt)}, ${now}, 'places-check', ${now})`,
+    { local }
+  );
   console.log(`set-hours: '${slug}' hours_json updated`);
   console.log(`  old: ${old}`);
   console.log(`  new: ${normalized}`);
@@ -250,12 +257,13 @@ function cmdFlagClosure({ slug, local, sourceUrl, sourceExcerpt }) {
   const auditId = newId();
 
   // closure_flag rows never change data — new and old are both NULL
-  const sql = [
-    `INSERT INTO place_audit (id, place, field, old, new, source_url, source_excerpt, fetched_at, written_by, created_at)`,
-    `VALUES (${esc(auditId)}, ${esc(slug)}, 'closure_flag', NULL, NULL, ${esc(sourceUrl)}, ${esc(sourceExcerpt)}, ${now}, 'places-check', ${now});`,
-  ].join('\n');
-
-  d1(sql, { local });
+  // Single INSERT; still using a separate call per convention
+  // (lesson.wrangler-d1-command-no-multistatement~bdf2a026).
+  d1(
+    `INSERT INTO place_audit (id, place, field, old, new, source_url, source_excerpt, fetched_at, written_by, created_at)
+     VALUES (${esc(auditId)}, ${esc(slug)}, 'closure_flag', NULL, NULL, ${esc(sourceUrl)}, ${esc(sourceExcerpt)}, ${now}, 'places-check', ${now})`,
+    { local }
+  );
   console.log(`flag-closure: '${slug}' closure flag written (no data changed)`);
   console.log(`  source: ${sourceUrl}`);
   console.log(`  excerpt: ${sourceExcerpt}`);
