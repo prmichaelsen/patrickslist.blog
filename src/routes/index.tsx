@@ -12,7 +12,12 @@ import { expandTags, expandTerm } from '~/data/synonyms'
 
 export const Route = createFileRoute('/')({
   head: () => ({
-    meta: seo({ title: "Patrick's List — Tempe, AZ", url: SITE_ORIGIN + '/' }),
+    meta: seo({
+      title:    "Patrick's List — Tempe, AZ",
+      url:      SITE_ORIGIN + '/',
+      image:    `${SITE_ORIGIN}/og/home?v=1`,
+      imageAlt: "Patrick's List — places near Priest & University, Tempe AZ",
+    }),
     links: [{ rel: 'canonical', href: SITE_ORIGIN + '/' }],
   }),
   loader: async () => getHomeDataFn(),
