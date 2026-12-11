@@ -259,19 +259,29 @@ describe('buildChatRequestBody', () => {
 //
 // If you add a new caller, add its path to CHAT_CALLERS below.
 
-const CHAT_CALLERS = [
+// The call site was centralised into lib/useChatState.ts so both
+// ask.tsx and Chat.tsx go through the hook. The contract test now
+// checks the hook (the single implementation) and verifies the two
+// surfaces use the hook rather than hand-rolling the body themselves.
+const CHAT_HOOK = resolve(__dirname, '../lib/useChatState.ts')
+const CHAT_SURFACES = [
   resolve(__dirname, '../routes/ask.tsx'),
   resolve(__dirname, '../components/Chat.tsx'),
 ]
 
 describe('POST /api/chat caller contract', () => {
-  it('every caller uses buildChatRequestBody (never hand-rolls the body)', () => {
-    for (const file of CHAT_CALLERS) {
+  it('useChatState uses buildChatRequestBody (never hand-rolls the body)', () => {
+    const src = readFileSync(CHAT_HOOK, 'utf-8')
+    expect(src, 'lib/useChatState.ts: must call buildChatRequestBody').toContain('buildChatRequestBody')
+  })
+
+  it('every surface delegates to useChatState (not hand-rolling the body)', () => {
+    for (const file of CHAT_SURFACES) {
       const src = readFileSync(file, 'utf-8')
       expect(
         src,
-        `${file.split('/').slice(-2).join('/')}: must call buildChatRequestBody`,
-      ).toContain('buildChatRequestBody')
+        `${file.split('/').slice(-2).join('/')}: must use useChatState hook`,
+      ).toContain('useChatState')
     }
   })
 })

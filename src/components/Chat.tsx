@@ -1,6 +1,5 @@
 // Floating "Ask Pat" button + desktop docked panel + rec-detail overlay.
 // Self-contained: manages desktop panel state and rec-detail overlay.
-// Requires <div id="modal-root" /> in the page (see __root.tsx).
 //
 // Desktop (>=1024px):
 //   Default: docked right panel (380px default, resizable 320–640px),
@@ -16,18 +15,18 @@
 //   Button hides when already on /ask.
 //   Rec detail on mobile is owned by /ask itself.
 
-import React, {
-  useState,
-  useEffect,
-  useRef,
-} from 'react'
-import { MessageCircle, ChevronRight, ChevronDown, X, Send, Beer, Music, Mountain } from 'lucide-react'
+import React, { useState, useEffect, useRef } from 'react'
+import { MessageCircle, ChevronRight, ChevronDown, Send } from 'lucide-react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { Modal } from './Modal'
-import { sanitizeStoredMessage, buildChatRequestBody } from '~/utils/chat-history'
-import type { Recommendation } from '~/utils/types'
+import { RecDetailContent } from './RecDetail'
+import { MessageList } from './MessageList'
+import { Composer } from './Composer'
+import { useChatState } from '~/lib/useChatState'
+import { fetchRec } from '~/lib/chat-storage'
+import type { OpenRecData } from '~/lib/chat-storage'
 
-// ── Constants ─────────────────────────────────────────────────────────────────
+// ── Desktop panel constants ───────────────────────────────────────────────────
 
 const DESKTOP_BP      = 1024
 const LS_DESK_KEY     = 'askpat:desktop-docked'
@@ -36,21 +35,15 @@ const PANEL_MIN_W     = 320
 const PANEL_MAX_W     = 640
 const PANEL_DEFAULT_W = 380
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
 function readDeskDocked(): boolean {
   try {
     const v = localStorage.getItem(LS_DESK_KEY)
     return v !== null ? v !== 'false' : true
-  } catch {
-    return true
-  }
+  } catch { return true }
 }
-
 function saveDeskDocked(v: boolean) {
   try { localStorage.setItem(LS_DESK_KEY, String(v)) } catch { /* ignore */ }
 }
-
 function readPanelW(): number {
   try {
     const v = localStorage.getItem(LS_PANEL_W_KEY)
@@ -58,282 +51,16 @@ function readPanelW(): number {
     const n = parseInt(v, 10)
     return isNaN(n) ? PANEL_DEFAULT_W
       : Math.max(PANEL_MIN_W, Math.min(PANEL_MAX_W, n))
-  } catch {
-    return PANEL_DEFAULT_W
-  }
+  } catch { return PANEL_DEFAULT_W }
 }
-
 function savePanelW(w: number) {
   try { localStorage.setItem(LS_PANEL_W_KEY, String(w)) } catch { /* ignore */ }
 }
-
 function panelMaxW(): number {
   return Math.min(PANEL_MAX_W, Math.floor(window.innerWidth * 0.5))
 }
 
-// ── Types ────────────────────────────────────────────────────────────────────
-
-interface RecRef {
-  slug: string
-  name: string
-}
-
-interface Message {
-  role: 'user' | 'assistant'
-  text: string
-  refs?: RecRef[]
-}
-
-interface OpenRecData {
-  slug: string
-  name: string
-  rec: Recommendation | null
-  loading: boolean
-  error: boolean
-}
-
-// ── Storage ──────────────────────────────────────────────────────────────────
-
-const STORAGE_MESSAGES = 'pl_messages_v2'
-const STORAGE_SESSION  = 'pl_session_v2'
-
-function loadMessages(): Message[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_MESSAGES)
-    const msgs = raw ? (JSON.parse(raw) as Message[]) : []
-    // Sanitize assistant messages that may have stored raw gateway JSON as text
-    // (messages stored before commit ee917ca). sanitizeStoredMessage extracts
-    // the "text" value from JSON-formatted bubbles so the user never sees raw JSON.
-    return msgs.map(m => sanitizeStoredMessage(m) as Message)
-  } catch {
-    return []
-  }
-}
-
-function saveMessages(msgs: Message[]) {
-  try { localStorage.setItem(STORAGE_MESSAGES, JSON.stringify(msgs)) } catch { /* ignore */ }
-}
-
-function loadSession(): string | null {
-  try { return localStorage.getItem(STORAGE_SESSION) } catch { return null }
-}
-
-function saveSession(id: string) {
-  try { localStorage.setItem(STORAGE_SESSION, id) } catch { /* ignore */ }
-}
-
-function clearStorage() {
-  try {
-    localStorage.removeItem(STORAGE_MESSAGES)
-    localStorage.removeItem(STORAGE_SESSION)
-  } catch { /* ignore */ }
-}
-
-// ── Text rendering with inline rec links ─────────────────────────────────────
-
-function escapeRe(s: string) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-/** Render plain markdown-ish spans: **bold**, line breaks. */
-function renderSpans(text: string, keyOff = 0): React.ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|\n)/g).map((p, i) => {
-    if (p.startsWith('**') && p.endsWith('**')) {
-      return <strong key={keyOff + i}>{p.slice(2, -2)}</strong>
-    }
-    if (p === '\n') return <br key={keyOff + i} />
-    return p || null
-  })
-}
-
-/**
- * Render an AI message text, turning each ref name into an inline button.
- * Ref names longer than others are matched first to avoid partial overlaps.
- */
-function renderTextWithRefs(
-  text: string,
-  refs: RecRef[] | undefined,
-  onRecClick: (slug: string, name: string) => void,
-): React.ReactNode[] {
-  if (!refs || refs.length === 0) return renderSpans(text)
-
-  const sorted  = [...refs].sort((a, b) => b.name.length - a.name.length)
-  const pattern = sorted.map(r => escapeRe(r.name)).join('|')
-  const regex   = new RegExp(`(${pattern})`)
-  const parts   = text.split(regex)
-
-  const nodes: React.ReactNode[] = []
-  parts.forEach((part, i) => {
-    if (!part) return
-    const ref = sorted.find(r => r.name === part)
-    if (ref) {
-      nodes.push(
-        <button
-          key={`ref-${i}`}
-          onClick={() => onRecClick(ref.slug, ref.name)}
-          style={{
-            color:          'var(--balance)',
-            textDecoration: 'underline',
-            background:     'none',
-            border:         'none',
-            padding:        0,
-            font:           'inherit',
-            cursor:         'pointer',
-            display:        'inline',
-          }}
-          aria-label={`Open ${ref.name} details`}
-        >
-          {part}
-        </button>,
-      )
-    } else {
-      nodes.push(...renderSpans(part, i * 1000))
-    }
-  })
-  return nodes
-}
-
-// ── Rec detail modal content ──────────────────────────────────────────────────
-
-function RecDetailContent({
-  data,
-  onClose,
-}: {
-  data: OpenRecData
-  onClose: () => void
-}) {
-  const rec = data.rec
-
-  const mapsQuery = rec?.address
-    ? encodeURIComponent(`${data.name}, ${rec.address}`)
-    : encodeURIComponent(`${data.name} Tempe AZ`)
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`
-
-  return (
-    <>
-      {/* Header */}
-      <div style={{
-        display:        'flex',
-        alignItems:     'center',
-        justifyContent: 'space-between',
-        padding:        '0 16px',
-        height:         'var(--pl-header-h, 52px)',
-        flexShrink:     0,
-        borderBottom:   '1px solid var(--line)',
-        gap:            '8px',
-      }}>
-        <span
-          id="rec-detail-title"
-          style={{
-            fontWeight:   700,
-            fontSize:     '1rem',
-            color:        'var(--ink)',
-            overflow:     'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace:   'nowrap',
-          }}
-        >
-          {data.name}
-        </span>
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          style={{
-            flexShrink:      0,
-            width:           '44px',
-            height:          '44px',
-            display:         'flex',
-            alignItems:      'center',
-            justifyContent:  'center',
-            background:      'none',
-            border:          'none',
-            cursor:          'pointer',
-            color:           'var(--muted)',
-            borderRadius:    '8px',
-          }}
-        >
-          <X size={20} />
-        </button>
-      </div>
-
-      {/* Body */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '20px 16px' }}>
-        {data.loading && (
-          <p style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>Loading…</p>
-        )}
-        {data.error && (
-          <p style={{ color: 'var(--warn)', fontSize: '0.9rem' }}>
-            Could not load place details.
-          </p>
-        )}
-
-        {rec && !data.loading && (
-          <>
-            {rec.body_md && rec.body_md.trim() && (
-              <div style={{ marginBottom: '16px' }}>
-                {rec.body_md.split(/\n\n+/).map(p => p.trim()).filter(Boolean).map((para, i) => (
-                  <p key={i} style={{ margin: '0 0 10px', lineHeight: 1.65, color: 'var(--ink)', fontSize: '0.95rem' }}>
-                    {para}
-                  </p>
-                ))}
-              </div>
-            )}
-
-            {rec.address && (
-              <div style={{
-                display:      'flex',
-                gap:          '6px',
-                alignItems:   'flex-start',
-                marginBottom: '12px',
-                fontSize:     '0.875rem',
-                color:        'var(--muted)',
-              }}>
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }}>
-                  <path d="M7 1C4.79 1 3 2.79 3 5c0 3.5 4 8 4 8s4-4.5 4-8c0-2.21-1.79-4-4-4z" stroke="currentColor" strokeWidth="1.2" fill="none"/>
-                  <circle cx="7" cy="5" r="1.2" stroke="currentColor" strokeWidth="1.2" fill="none"/>
-                </svg>
-                {rec.address}
-              </div>
-            )}
-
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: 'var(--balance)', fontSize: '0.875rem' }}
-            >
-              Open in Google Maps
-            </a>
-          </>
-        )}
-
-        {!rec && !data.loading && !data.error && (
-          <a
-            href={mapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: 'var(--balance)', fontSize: '0.875rem' }}
-          >
-            Open in Google Maps
-          </a>
-        )}
-      </div>
-    </>
-  )
-}
-
-// ── Chat content ──────────────────────────────────────────────────────────────
-
-const WELCOME_TEXT =
-  "Hi, I'm Pat. I can provide you local recommendations for Tempe, " +
-  "just tell me what you like to do or ask for specific recommendations " +
-  "and I'll help point you in the right direction!"
-
-const EXAMPLE_BADGES: { label: string; Icon: React.ComponentType<{ size: number }> }[] = [
-  { label: 'Craft beers', Icon: Beer },
-  { label: 'Music venues', Icon: Music },
-  { label: 'Outdoors', Icon: Mountain },
-]
+// ── ChatContent — header + messages + composer ────────────────────────────────
 
 function ChatContent({
   messages,
@@ -348,45 +75,18 @@ function ChatContent({
   onRecClick,
   isDesktopPanel,
 }: {
-  messages: Message[]
-  loading: boolean
-  error: string | null
-  input: string
-  onInputChange: (val: string) => void
-  onSend: () => void
-  onBadgeTap: (text: string) => void
-  onNewChat: () => void
-  onClose: () => void
-  onRecClick: (slug: string, name: string) => void
-  /** True when rendered as the desktop right panel (changes collapse icon). */
+  messages:       ReturnType<typeof useChatState>['messages']
+  loading:        boolean
+  error:          string | null
+  input:          string
+  onInputChange:  (val: string) => void
+  onSend:         () => void
+  onBadgeTap:     (text: string) => void
+  onNewChat:      () => void
+  onClose:        () => void
+  onRecClick:     (slug: string, name: string) => void
   isDesktopPanel?: boolean
 }) {
-  const bottomRef   = useRef<HTMLDivElement>(null)
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
-
-  // Scroll to bottom on new messages
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, loading])
-
-  // Auto-grow textarea
-  function handleInput(e: React.ChangeEvent<HTMLTextAreaElement>) {
-    const ta = e.target
-    ta.style.height = 'auto'
-    ta.style.height = `${Math.min(ta.scrollHeight, 120)}px`
-    onInputChange(ta.value)
-  }
-
-  function handleKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      onSend()
-      if (textareaRef.current) {
-        textareaRef.current.style.height = 'auto'
-      }
-    }
-  }
-
   return (
     <>
       {/* Header */}
@@ -399,29 +99,16 @@ function ChatContent({
         borderBottom:   '2px solid var(--ink)',
         gap:            '8px',
       }}>
-        <span style={{
-          fontFamily: 'var(--font-display)',
-          fontSize:   '20px',
-          color:      'var(--ink)',
-          flex:       1,
-          lineHeight: 1,
-        }}>
+        <span style={{ fontFamily: 'var(--font-display)', fontSize: '20px', color: 'var(--ink)', flex: 1, lineHeight: 1 }}>
           Ask Pat
         </span>
         {messages.length > 0 && (
           <button
             onClick={onNewChat}
             style={{
-              padding:    '4px 10px',
-              fontFamily: 'var(--font-sans)',
-              fontSize:   '11px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-              color:      'var(--ink)',
-              background: 'none',
-              border:     '2px solid var(--ink)',
-              cursor:     'pointer',
-              borderRadius: 0,
+              padding: '4px 10px', fontFamily: 'var(--font-sans)', fontSize: '11px',
+              textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink)',
+              background: 'none', border: '2px solid var(--ink)', cursor: 'pointer', borderRadius: 0,
             }}
           >
             New chat
@@ -431,135 +118,24 @@ function ChatContent({
           onClick={onClose}
           aria-label="Collapse chat"
           style={{
-            width:          '44px',
-            height:         '44px',
-            display:        'flex',
-            alignItems:     'center',
-            justifyContent: 'center',
-            background:     'none',
-            border:         'none',
-            cursor:         'pointer',
-            color:          'var(--ink)',
-            flexShrink:     0,
+            width: '44px', height: '44px', display: 'flex', alignItems: 'center',
+            justifyContent: 'center', background: 'none', border: 'none',
+            cursor: 'pointer', color: 'var(--ink)', flexShrink: 0,
           }}
         >
           {isDesktopPanel ? <ChevronRight size={22} /> : <ChevronDown size={22} />}
         </button>
       </div>
 
-      {/* Messages — scrollable, overscroll-behavior contain prevents scroll
-          leaking to the page on iOS */}
-      <div
-        style={{
-          flex:                     1,
-          overflowY:                'auto',
-          minHeight:                0,
-          padding:                  '16px',
-          display:                  'flex',
-          flexDirection:            'column',
-          gap:                      '10px',
-          WebkitOverflowScrolling:  'touch',
-          overscrollBehavior:       'contain',
-        }}
-      >
-        {messages.length === 0 && !loading && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
-            {/* Welcome bubble — static, not persisted */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-              <div className="chat-welcome-bubble">
-                {WELCOME_TEXT}
-              </div>
-            </div>
-            {/* Example badges — tap sends immediately */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingLeft: '2px' }}>
-              {EXAMPLE_BADGES.map(({ label, Icon }) => (
-                <button
-                  key={label}
-                  onClick={() => onBadgeTap(label)}
-                  className="chat-example-badge"
-                >
-                  <Icon size={15} />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {messages.map((msg, i) => (
-          <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
-            <div className={msg.role === 'user' ? 'chat-bubble-user' : 'chat-bubble-ai'}>
-              {msg.role === 'assistant'
-                ? renderTextWithRefs(msg.text, msg.refs, onRecClick)
-                : msg.text}
-            </div>
-            {/* Ref chips below AI messages */}
-            {msg.role === 'assistant' && msg.refs && msg.refs.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px', maxWidth: '85%' }}>
-                {msg.refs.map(ref => (
-                  <button
-                    key={ref.slug}
-                    onClick={() => onRecClick(ref.slug, ref.name)}
-                    className="chat-ref-chip"
-                  >
-                    {ref.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-        {loading && (
-          <div className="chat-bubble-thinking">
-            Thinking…
-          </div>
-        )}
-        {error && (
-          <p style={{ color: 'var(--warn)', fontSize: '0.8rem', alignSelf: 'flex-start' }}>
-            {error}
-          </p>
-        )}
-        <div ref={bottomRef} />
-      </div>
+      <MessageList
+        messages={messages}
+        loading={loading}
+        error={error}
+        onBadgeTap={onBadgeTap}
+        onRecClick={onRecClick}
+      />
 
-      {/* Composer — flex-none, pinned at the bottom */}
-      <div
-        style={{
-          flexShrink:  0,
-          borderTop:   '1px solid var(--line)',
-          display:     'flex',
-          gap:         '8px',
-          padding:     '10px 12px',
-          alignItems:  'flex-end',
-          paddingBottom: `max(10px, env(safe-area-inset-bottom, 10px))`,
-        }}
-      >
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          value={input}
-          onChange={handleInput}
-          onKeyDown={handleKey}
-          placeholder="Ask anything about the neighborhood…"
-          disabled={loading}
-          aria-label="Chat message"
-          className="chat-composer-textarea"
-        />
-        <button
-          onClick={() => {
-            onSend()
-            if (textareaRef.current) textareaRef.current.style.height = 'auto'
-          }}
-          disabled={!input.trim() || loading}
-          aria-label="Send"
-          className="chat-send-btn"
-          style={{
-            background: input.trim() && !loading ? 'var(--ink)' : 'var(--muted)',
-            cursor:     input.trim() && !loading ? 'pointer' : 'default',
-          }}
-        >
-          <Send size={16} />
-        </button>
-      </div>
+      <Composer value={input} loading={loading} onChange={onInputChange} onSend={onSend} />
     </>
   )
 }
@@ -567,42 +143,34 @@ function ChatContent({
 // ── Main Chat component ───────────────────────────────────────────────────────
 
 export function Chat() {
-  const navigate     = useNavigate()
-  const routerState  = useRouterState()
-  const isOnAskPage  = routerState.location.pathname === '/ask'
+  const navigate    = useNavigate()
+  const routerState = useRouterState()
+  const isOnAskPage = routerState.location.pathname === '/ask'
 
-  // Desktop panel state (hydrated from localStorage after mount)
-  const [isDesktop, setIsDesktop]   = useState(false)
+  // Chat state (messages, send, etc.)
+  const { messages, input, setInput, loading, error, send, handleNewChat } = useChatState()
+
+  // Desktop panel state
+  const [isDesktop,  setIsDesktop]  = useState(false)
   const [deskDocked, setDeskDocked] = useState(true)
-  const [panelW, setPanelW]         = useState(PANEL_DEFAULT_W)
+  const [panelW,     setPanelW]     = useState(PANEL_DEFAULT_W)
 
   // Desktop-only rec detail overlay
   const [openRecData, setOpenRecData] = useState<OpenRecData | null>(null)
 
   // Drag handle state
-  const dragRef     = useRef<{ startX: number; startW: number; lastW: number } | null>(null)
-  const [isDragging, setIsDragging]  = useState(false)
-  const [gripHover,  setGripHover]   = useState(false)
+  const dragRef                     = useRef<{ startX: number; startW: number; lastW: number } | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const [gripHover,  setGripHover]  = useState(false)
 
-  // Shared chat state
-  const [messages,  setMessages]  = useState<Message[]>([])
-  const [sessionId, setSessionId] = useState<string | null>(null)
-  const [input,     setInput]     = useState('')
-  const [loading,   setLoading]   = useState(false)
-  const [error,     setError]     = useState<string | null>(null)
-
-  // Hydrate after mount (localStorage + viewport width are unavailable on server).
-  // The mount-only [] effect is the correct SSR-safe pattern for client-only state.
+  // Hydrate after mount (localStorage + viewport width are unavailable on server)
   useEffect(() => {
-    setMessages(loadMessages())   // eslint-disable-line react-hooks/set-state-in-effect
-    setSessionId(loadSession())   // eslint-disable-line react-hooks/set-state-in-effect
     setIsDesktop(window.innerWidth >= DESKTOP_BP) // eslint-disable-line react-hooks/set-state-in-effect
-    setDeskDocked(readDeskDocked()) // eslint-disable-line react-hooks/set-state-in-effect
-    setPanelW(readPanelW())         // eslint-disable-line react-hooks/set-state-in-effect
+    setDeskDocked(readDeskDocked())               // eslint-disable-line react-hooks/set-state-in-effect
+    setPanelW(readPanelW())                       // eslint-disable-line react-hooks/set-state-in-effect
 
     function checkWidth() {
       setIsDesktop(window.innerWidth >= DESKTOP_BP)
-      // Clamp panel width to current viewport constraints on resize
       const max = panelMaxW()
       setPanelW(prev => Math.max(PANEL_MIN_W, Math.min(max, prev)))
     }
@@ -610,21 +178,14 @@ export function Chat() {
     return () => window.removeEventListener('resize', checkWidth)
   }, [])
 
-  // Persist messages on change (skip the initial empty hydration write)
-  useEffect(() => {
-    if (messages.length > 0) saveMessages(messages)
-  }, [messages])
-
-  // Update CSS variable so the layout can pad right for the docked panel.
-  // panelW is included so the content column reflows during keyboard resize too.
+  // Update CSS variable so the layout can pad right for the docked panel
   useEffect(() => {
     const width = isDesktop && deskDocked ? `${panelW}px` : '0px'
     document.body.style.setProperty('--pl-panel-w', width)
     return () => { document.body.style.setProperty('--pl-panel-w', '0px') }
   }, [isDesktop, deskDocked, panelW])
 
-  // Disable the page-root padding-right transition during drag so the content
-  // column tracks the handle instantly.
+  // Disable panel transition during drag so content tracks the handle instantly
   useEffect(() => {
     if (isDragging) {
       document.documentElement.style.setProperty('--pl-panel-transition-dur', '0s')
@@ -633,14 +194,11 @@ export function Chat() {
     }
   }, [isDragging])
 
-  // Browser history integration: back button closes desktop rec detail
+  // Browser history: back button closes desktop rec detail
   const openRecDataRef = useRef<OpenRecData | null>(null)
   useEffect(() => { openRecDataRef.current = openRecData }, [openRecData])
-
   useEffect(() => {
-    function onPop() {
-      if (openRecDataRef.current) { setOpenRecData(null) }
-    }
+    function onPop() { if (openRecDataRef.current) setOpenRecData(null) }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -652,21 +210,17 @@ export function Chat() {
     e.currentTarget.setPointerCapture(e.pointerId)
     dragRef.current = { startX: e.clientX, startW: panelW, lastW: panelW }
     setIsDragging(true)
-    // Disable text selection for the duration of the drag
-    ;(document.documentElement.style as CSSStyleDeclaration & Record<string, string>)
-      .webkitUserSelect = 'none'
+    ;(document.documentElement.style as CSSStyleDeclaration & Record<string, string>).webkitUserSelect = 'none'
     document.documentElement.style.userSelect = 'none'
   }
 
   function onDragPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!dragRef.current) return
-    // Dragging left grows the panel (handle moves leftward → panel wider)
     const delta = dragRef.current.startX - e.clientX
     const max   = panelMaxW()
     const newW  = Math.max(PANEL_MIN_W, Math.min(max, dragRef.current.startW + delta))
     dragRef.current.lastW = newW
     setPanelW(newW)
-    // Update --pl-panel-w immediately (not waiting for useEffect) for smooth tracking
     document.body.style.setProperty('--pl-panel-w', `${newW}px`)
   }
 
@@ -675,8 +229,7 @@ export function Chat() {
     savePanelW(dragRef.current.lastW)
     dragRef.current = null
     setIsDragging(false)
-    ;(document.documentElement.style as CSSStyleDeclaration & Record<string, string>)
-      .webkitUserSelect = ''
+    ;(document.documentElement.style as CSSStyleDeclaration & Record<string, string>).webkitUserSelect = ''
     document.documentElement.style.userSelect = ''
   }
 
@@ -691,10 +244,7 @@ export function Chat() {
     const step = 16
     const max  = panelMaxW()
     let newW: number | null = null
-    // ArrowRight = increase value = wider panel (separator moves left)
-    // ArrowLeft  = decrease value = narrower panel
-    // Home = max width; End = min width
-    if      (e.key === 'ArrowRight') { e.preventDefault(); newW = Math.min(max,       panelW + step) }
+    if      (e.key === 'ArrowRight') { e.preventDefault(); newW = Math.min(max,        panelW + step) }
     else if (e.key === 'ArrowLeft')  { e.preventDefault(); newW = Math.max(PANEL_MIN_W, panelW - step) }
     else if (e.key === 'Home')       { e.preventDefault(); newW = max }
     else if (e.key === 'End')        { e.preventDefault(); newW = PANEL_MIN_W }
@@ -705,107 +255,27 @@ export function Chat() {
     }
   }
 
-  // ── Chat handlers ──────────────────────────────────────────────────────────
-
-  function handleMobileOpenChat() {
-    void navigate({ to: '/ask' })
-  }
+  // ── Chat event handlers ────────────────────────────────────────────────────
 
   async function handleOpenRec(slug: string, name: string) {
     setOpenRecData({ slug, name, rec: null, loading: true, error: false })
     history.pushState({ layer: 'rec', slug }, '')
     try {
-      const res = await fetch(`/api/recommendations/${slug}`)
-      if (!res.ok) throw new Error('not found')
-      const rec = await res.json() as Recommendation
+      const rec = await fetchRec(slug)
       setOpenRecData({ slug, name, rec, loading: false, error: false })
     } catch {
       setOpenRecData({ slug, name, rec: null, loading: false, error: true })
     }
   }
 
-  function handleCloseRec() { history.back() }
-
-  function handleDeskCollapse() {
-    setDeskDocked(false)
-    saveDeskDocked(false)
-  }
-
-  function handleDeskExpand() {
-    setDeskDocked(true)
-    saveDeskDocked(true)
-  }
-
-  async function send(override?: string) {
-    const text = override ?? input.trim()
-    if (!text || loading) return
-    if (!override) setInput('')
-    setError(null)
-
-    const newUserMsg: Message = { role: 'user', text }
-    const nextMessages = [...messages, newUserMsg]
-    setMessages(nextMessages)
-    saveMessages(nextMessages)
-    setLoading(true)
-
-    try {
-      const res = await fetch('/api/chat', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildChatRequestBody({ text, messages, sessionId })),
-      })
-      const data = await res.json() as {
-        reply?: string
-        refs?: RecRef[]
-        error?: string
-        session_id?: string
-        rate_limited?: boolean
-        capped?: boolean
-        session_capped?: boolean
-        needs_turnstile?: boolean
-      }
-
-      if (data.session_id) {
-        setSessionId(data.session_id)
-        saveSession(data.session_id)
-      }
-
-      if (data.reply) {
-        const aiMsg: Message = { role: 'assistant', text: data.reply, refs: data.refs ?? [] }
-        const withReply = [...nextMessages, aiMsg]
-        setMessages(withReply)
-        saveMessages(withReply)
-      } else if (data.error) {
-        setError(data.error)
-        setMessages(messages)
-        saveMessages(messages)
-      }
-    } catch {
-      setError('Could not reach the chat. Check your connection and try again.')
-      setMessages(messages)
-      saveMessages(messages)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  function handleNewChat() {
-    clearStorage()
-    setMessages([])
-    setSessionId(null)
-    setError(null)
-    setInput('')
-  }
-
-  // Shared ChatContent props
   const chatContentProps = {
     messages,
     loading,
     error,
     input,
     onInputChange: setInput,
-    onSend:        () => send(),
-    onBadgeTap:    (text: string) => send(text),
+    onSend:        () => void send(),
+    onBadgeTap:    (text: string) => void send(text),
     onNewChat:     handleNewChat,
     onRecClick:    handleOpenRec,
   }
@@ -815,29 +285,14 @@ export function Chat() {
   return (
     <>
       {isDesktop ? (
-        // ── Desktop layout ──────────────────────────────────────────────────
         deskDocked ? (
-          // Docked right panel — starts at top:0, shares header row with the
-          // site header. The page-root has paddingRight = panelW so the
-          // site header is narrowed to exactly (viewport - panelW), and
-          // their bottom borders meet flush at y = --pl-header-h.
+          // Docked right panel
           <div
             id="pl-chat-panel"
             className="pl-chat-panel"
-            style={{
-              position:      'fixed',
-              top:           0,
-              right:         0,
-              width:         `${panelW}px`,
-              height:        '100dvh',
-              display:       'flex',
-              flexDirection: 'column',
-              zIndex:        500,
-            }}
+            style={{ position: 'fixed', top: 0, right: 0, width: `${panelW}px`, height: '100dvh', display: 'flex', flexDirection: 'column', zIndex: 500 }}
           >
-            {/* ── Drag handle ─────────────────────────────────────────────
-                8px hit area on the left edge. Visible 1px line + grip dots
-                on hover. Keyboard: Left/Right step 16px, Home/End. */}
+            {/* Drag handle */}
             <div
               role="separator"
               aria-orientation="vertical"
@@ -846,17 +301,7 @@ export function Chat() {
               aria-valuemin={PANEL_MIN_W}
               aria-valuemax={PANEL_MAX_W}
               tabIndex={0}
-              style={{
-                position:    'absolute',
-                left:        0,
-                top:         0,
-                bottom:      0,
-                width:       '8px',
-                cursor:      'col-resize',
-                zIndex:      1,
-                touchAction: 'none',
-                outline:     'none',
-              }}
+              style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '8px', cursor: 'col-resize', zIndex: 1, touchAction: 'none', outline: 'none' }}
               onPointerDown={onDragPointerDown}
               onPointerMove={onDragPointerMove}
               onPointerUp={onDragPointerUp}
@@ -866,62 +311,25 @@ export function Chat() {
               onMouseEnter={() => setGripHover(true)}
               onMouseLeave={() => setGripHover(false)}
             >
-              {/* Visible 1px line at the panel's left edge */}
-              <div style={{
-                position:   'absolute',
-                left:       0,
-                top:        0,
-                bottom:     0,
-                width:      '1px',
-                background: isDragging || gripHover ? 'var(--balance)' : 'var(--line)',
-                transition: 'background 0.15s',
-              }} />
-
-              {/* Grip dots — appear on hover or while dragging */}
+              <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '1px', background: isDragging || gripHover ? 'var(--balance)' : 'var(--line)', transition: 'background 0.15s' }} />
               {(gripHover || isDragging) && (
-                <div style={{
-                  position:       'absolute',
-                  left:           '50%',
-                  top:            '50%',
-                  transform:      'translate(-50%, -50%)',
-                  display:        'flex',
-                  flexDirection:  'column',
-                  gap:            '3px',
-                  pointerEvents:  'none',
-                }}>
+                <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', display: 'flex', flexDirection: 'column', gap: '3px', pointerEvents: 'none' }}>
                   {[0, 1, 2].map(i => (
-                    <div key={i} style={{
-                      width:        '4px',
-                      height:       '4px',
-                      borderRadius: '50%',
-                      background:   isDragging ? 'var(--balance)' : 'var(--muted)',
-                    }} />
+                    <div key={i} style={{ width: '4px', height: '4px', borderRadius: '50%', background: isDragging ? 'var(--balance)' : 'var(--muted)' }} />
                   ))}
                 </div>
               )}
-
-              {/* Focus ring for keyboard users */}
-              <style>{`
-                [role="separator"]:focus-visible {
-                  outline: 2px solid var(--balance);
-                  outline-offset: -2px;
-                }
-              `}</style>
+              <style>{`[role="separator"]:focus-visible { outline: 2px solid var(--balance); outline-offset: -2px; }`}</style>
             </div>
 
-            {/* Panel content — padded left so it clears the drag handle */}
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', paddingLeft: '8px', minHeight: 0 }}>
-              <ChatContent
-                {...chatContentProps}
-                onClose={handleDeskCollapse}
-                isDesktopPanel={true}
-              />
+              <ChatContent {...chatContentProps} onClose={() => { setDeskDocked(false); saveDeskDocked(false) }} isDesktopPanel={true} />
             </div>
           </div>
         ) : (
-          // Collapsed: labeled pill at bottom-right
+          // Collapsed pill
           <button
-            onClick={handleDeskExpand}
+            onClick={() => { setDeskDocked(true); saveDeskDocked(true) }}
             aria-label="Open Ask Pat chat"
             className="ask-pat-pill"
           >
@@ -930,12 +338,10 @@ export function Chat() {
           </button>
         )
       ) : (
-        // ── Mobile layout ───────────────────────────────────────────────────
-        // Floating button navigates to /ask — a real page (Cleanbook pattern).
-        // Button hidden when already on /ask.
+        // Mobile: floating button navigates to /ask
         !isOnAskPage && (
           <button
-            onClick={handleMobileOpenChat}
+            onClick={() => void navigate({ to: '/ask' })}
             aria-label="Ask Pat"
             className="ask-pat-btn"
           >
@@ -945,10 +351,10 @@ export function Chat() {
         )
       )}
 
-      {/* Rec detail overlay — desktop only. Mobile rec detail is owned by /ask. */}
+      {/* Rec detail overlay — desktop only */}
       {isDesktop && openRecData && (
-        <Modal label={openRecData.name} onClose={handleCloseRec} zIndex={1001}>
-          <RecDetailContent data={openRecData} onClose={handleCloseRec} />
+        <Modal label={openRecData.name} onClose={() => history.back()} zIndex={1001}>
+          <RecDetailContent data={openRecData} onClose={() => history.back()} />
         </Modal>
       )}
     </>
