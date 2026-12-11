@@ -2,6 +2,7 @@
 // Runs in the Cloudflare Workers edge runtime.
 
 import { listRecommendations, getRecommendation, categoryCounts, listAllForChat } from './utils/db'
+import { parseChatResponse } from './utils/parse-chat-response'
 
 const GATEWAY_BASE = 'https://gateway.reflecttech.ai'
 const AI_MODEL = 'claude-haiku-5-5'
@@ -251,42 +252,31 @@ Rules:
   // Call the gateway (Haiku 5.5) via shared helper
   let gatewayResult: GatewayResult
   try {
-    gatewayResult = await callGateway(env.GATEWAY_TOKEN, systemPrompt, message, 512)
+    gatewayResult = await callGateway(env.GATEWAY_TOKEN, systemPrompt, message, 1500)
   } catch (fetchErr) {
     console.error('[chat] gateway call failed:', fetchErr)
     return json({ error: 'Chat temporarily unavailable. Try again shortly.', retry: true }, 503)
   }
 
-  // Parse structured JSON response — fall back to plain text on failure.
-  type RecRef = { slug: string; name: string }
-  let reply = gatewayResult.text
-  let refs: RecRef[] = []
-
-  try {
-    const raw = gatewayResult.text.trim()
-    // Strip markdown code fences the model might add anyway
-    const cleaned = raw.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '').trim()
-    const parsed = JSON.parse(cleaned) as { text?: string; refs?: unknown }
-    if (typeof parsed.text === 'string') {
-      reply = parsed.text
-      // Validate refs against published slugs
-      const validSlugs = new Set(recs.map(r => r.slug))
-      refs = (Array.isArray(parsed.refs) ? parsed.refs as RecRef[] : [])
-        .filter(r =>
-          r && typeof r.slug === 'string' &&
-          typeof r.name === 'string' &&
-          validSlugs.has(r.slug),
-        )
-    }
-  } catch {
-    // Model returned non-JSON — use raw text, no refs
+  // Warn if the gateway truncated the response (stop_reason = max_tokens).
+  // The token budget was raised to 1500 to make this unlikely, but log it
+  // so we can track if it still happens and needs further adjustment.
+  if (gatewayResult.stopReason === 'max_tokens') {
+    console.warn('[chat] hit max_tokens — JSON may be truncated; attempting salvage')
   }
+
+  // Parse structured JSON response.  parseChatResponse handles:
+  //   - valid JSON  → extract text + validate refs
+  //   - truncated   → regex-salvage the "text" value (no chips)
+  //   - non-JSON    → friendly retry message
+  const validSlugs = new Set(recs.map(r => r.slug))
+  const { reply, refs } = parseChatResponse(gatewayResult.text, validSlugs)
 
   const messageCostUsd = gatewayResult.costUsd
   const inputTokens    = gatewayResult.inputTokens
   const outputTokens   = gatewayResult.outputTokens
 
-  // Log cost (non-blocking is not easily done here without ctx — do it inline)
+  // Log cost + stop_reason so truncation is visible in Cloudflare logs.
   console.log(JSON.stringify({
     event:          'chat_message',
     session_id:     sessionId,
@@ -294,6 +284,7 @@ Rules:
     input_tokens:   inputTokens,
     output_tokens:  outputTokens,
     cost_usd:       messageCostUsd,
+    stop_reason:    gatewayResult.stopReason,
     monthly_total:  monthlyCost + messageCostUsd,
   }))
 
