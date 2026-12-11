@@ -7,7 +7,7 @@ import {
   createRootRoute,
 } from '@tanstack/react-router'
 import appCss from '~/index.css?url'
-import { seo, SITE_ORIGIN } from '~/utils/seo'
+import { seo } from '~/utils/seo'
 import { Chat } from '~/components/Chat'
 
 export const Route = createRootRoute({
@@ -18,12 +18,11 @@ export const Route = createRootRoute({
       // viewport instead of overlaying the keyboard, so position:fixed
       // elements (the modal) track the visual viewport correctly.
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-      ...seo({
-        title:    "Patrick's List — Tempe, AZ",
-        image:    `${SITE_ORIGIN}/og/home?v=1`,
-        imageAlt: "Patrick's List — places near Priest & University, Tempe AZ",
-        url:      `${SITE_ORIGIN}/`,
-      }),
+      // Root route: title + description only.
+      // og:image is set per-route (index.tsx, r/$slug.tsx) so each page
+      // gets the right image; root og:image would prepend before the
+      // per-route og:image and crawlers use the first one.
+      ...seo({ title: "Patrick's List — Tempe, AZ" }),
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
