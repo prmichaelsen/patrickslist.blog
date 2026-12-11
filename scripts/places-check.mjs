@@ -27,6 +27,13 @@
 
 import { execSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { resolve, dirname } from 'node:path';
+
+// Resolve wrangler from project root node_modules — avoids PATH issues in
+// cron / non-interactive environments where wrangler is not on PATH.
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const WRANGLER = resolve(__dirname, '..', 'node_modules', '.bin', 'wrangler');
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -46,20 +53,29 @@ function esc(s) {
 
 /** Run a D1 query. Returns parsed JSON rows. */
 function d1(sql, { local } = {}) {
-  const localFlag = local ? '--local' : '';
-  const cmd = `wrangler d1 execute patrickslist-db ${localFlag} --command ${JSON.stringify(sql)} --json`;
+  // Collapse to single line — wrangler --command chokes on literal \n escapes
+  // produced by JSON.stringify when the SQL string contains real newlines.
+  const singleLineSql = sql.replace(/\s+/g, ' ').trim();
+  const localFlag = local ? '--local' : '--remote';
+  const cmd = `${WRANGLER} d1 execute patrickslist-db ${localFlag} --command ${JSON.stringify(singleLineSql)} --json`;
   try {
-    const out = execSync(cmd, { cwd: process.cwd(), encoding: 'utf8' });
+    const out = execSync(cmd, { cwd: process.cwd(), encoding: 'utf8', env: process.env });
     const parsed = JSON.parse(out);
     // wrangler --json returns an array of result objects
     if (Array.isArray(parsed)) {
       const last = parsed[parsed.length - 1];
       return last?.results ?? [];
     }
+    // wrangler may return a top-level error object { error: { text } }
+    if (parsed?.error) {
+      throw new Error(`wrangler error: ${parsed.error.text ?? JSON.stringify(parsed.error)}`);
+    }
     return parsed?.results ?? [];
   } catch (err) {
+    if (err.message?.startsWith('wrangler error:')) throw err;
     const stderr = err.stderr?.toString() ?? '';
-    throw new Error(`D1 query failed:\n${stderr}\n\nSQL:\n${sql}`);
+    const stdout = err.stdout?.toString() ?? '';
+    throw new Error(`D1 query failed:\n${stderr}${stdout}\n\nSQL:\n${sql}`);
   }
 }
 
