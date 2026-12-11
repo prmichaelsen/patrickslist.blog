@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&family=Public+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --sign:#141414; --white:#ffffff; --bg:#e8e9eb; --rule:#c9cbd0;
+    --drink:#f2a900; --outdoors:#00953b; --food:#da291c; --entertainment:#7a3ea8; --coffee:#8a5a2b; --shopping:#0072ce; }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg); color:var(--sign); font-family:"Public Sans",system-ui,sans-serif; font-size:16px; line-height:1.4}
+  a{color:inherit}
+  .wrap{max-width:1200px; margin:0 auto; padding:0 14px}
+
+  .signbar{background:var(--sign); color:var(--white)}
+  .signbar .wrap{display:flex; align-items:center; justify-content:space-between; min-height:64px; gap:12px}
+  .brand{display:flex; align-items:center; gap:10px; font-family:Overpass,sans-serif; font-weight:900; font-size:22px; text-decoration:none; letter-spacing:-.2px}
+  .brand .mark{width:30px; height:30px; border-radius:50%; background:conic-gradient(var(--drink) 0 60deg,var(--outdoors) 0 120deg,var(--food) 0 180deg,var(--entertainment) 0 240deg,var(--coffee) 0 300deg,var(--shopping) 0); position:relative}
+  .brand .mark::after{content:""; position:absolute; inset:8px; border-radius:50%; background:var(--sign)}
+  .about{font-family:Overpass,sans-serif; font-weight:800; font-size:16px; text-decoration:none; display:flex; align-items:center; gap:6px; border:2px solid var(--white); padding:5px 10px 3px; border-radius:4px}
+  .about svg{width:16px; height:16px}
+  .strip{height:8px; background:linear-gradient(90deg,var(--drink) 0 16.66%,var(--outdoors) 0 33.33%,var(--food) 0 50%,var(--entertainment) 0 66.66%,var(--coffee) 0 83.33%,var(--shopping) 0)}
+  .dest{background:#202020; color:#fff}
+  .dest .wrap{padding-top:14px; padding-bottom:16px}
+  .dest p{margin:0; font-family:Overpass,sans-serif; font-weight:800; font-size:20px; line-height:1.2; max-width:34ch}
+
+  .controls{padding:16px 0 6px}
+  .search{display:flex; align-items:center; gap:10px; background:var(--white); border:3px solid var(--sign); border-radius:6px; padding:0 12px}
+  .search svg{width:22px; height:22px; stroke:var(--sign); flex:none}
+  .search input{flex:1; min-width:0; border:none; outline:none; background:transparent; font:500 18px "Public Sans",sans-serif; padding:13px 0; color:var(--sign)}
+  .lines{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:12px 0 0}
+  @media (min-width:760px){.lines{grid-template-columns:repeat(7,auto); justify-content:start}}
+  .lines button{display:flex; align-items:center; gap:8px; background:var(--white); color:var(--sign); border:none; border-left:6px solid var(--c,#141414); border-radius:4px;
+    padding:8px 10px; font:800 16px Overpass,sans-serif; cursor:pointer; text-align:left}
+  .lines button .n{margin-left:auto; font-family:"Public Sans",sans-serif; font-weight:700; font-size:14px; color:#555; padding-left:6px}
+  .lines button[aria-pressed="true"]{background:var(--sign); color:var(--white)}
+  .lines button[aria-pressed="true"] .n{color:#ddd}
+  .badge{flex:none; width:28px; height:28px; border-radius:50%; background:var(--c); color:#fff; display:inline-grid; place-items:center;
+    font:900 15px/1 Overpass,sans-serif; padding-top:2px}
+  .badge.all{background:conic-gradient(var(--drink) 0 60deg,var(--outdoors) 0 120deg,var(--food) 0 180deg,var(--entertainment) 0 240deg,var(--coffee) 0 300deg,var(--shopping) 0)}
+
+  .map{margin:18px 0 120px; display:grid; grid-template-columns:1fr; gap:18px; align-items:start}
+  @media (min-width:820px){.map{grid-template-columns:1fr 1fr}}
+  @media (min-width:1140px){.map{grid-template-columns:1fr 1fr 1fr}}
+  .line{background:var(--white); border-radius:6px; overflow:hidden}
+  .line header{display:flex; align-items:center; gap:10px; background:var(--sign); color:#fff; padding:12px 14px; border-bottom:6px solid var(--c)}
+  .line header .badge{width:38px; height:38px; font-size:20px}
+  .line header h2{margin:0; font-family:Overpass,sans-serif; font-weight:900; font-size:22px; letter-spacing:-.2px; line-height:1}
+  .line header .ct{margin-left:auto; font-weight:700; font-size:14px; color:#cfcfcf; display:flex; align-items:center; gap:4px}
+  .stops{list-style:none; margin:0; padding:10px 0 8px; position:relative}
+  .stops::before{content:""; position:absolute; left:26px; top:0; bottom:22px; width:8px; background:var(--c)}
+  .stop{position:relative; padding:12px 14px 12px 56px}
+  .stop + .stop{border-top:1px solid #eceef0}
+  .stop::before{content:""; position:absolute; left:19px; top:15px; width:22px; height:22px; border-radius:50%; background:#fff; border:5px solid var(--c); box-sizing:border-box; z-index:1}
+  .stop:last-child::after{content:""; position:absolute; left:16px; top:12px; width:28px; height:28px; border-radius:50%; background:var(--c); z-index:0}
+  .stop h3{margin:0 0 3px; font-family:Overpass,sans-serif; font-weight:800; font-size:19px; line-height:1.15}
+  .stop p{margin:0 0 6px; font-size:15px; color:#2b2b2b}
+  .stop .addr{display:flex; gap:5px; font-size:13px; font-weight:500; color:#555; margin-bottom:6px}
+  .stop .addr svg{flex:none; width:14px; height:14px; stroke:#555; margin-top:2px}
+  .tags{display:flex; flex-wrap:wrap; gap:4px}
+  .tags span{font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; background:#eef0f2; color:#333; padding:2px 6px; border-radius:2px}
+  .go{display:inline-flex; align-items:center; gap:4px; margin-top:6px; font-weight:700; font-size:13px; color:#0b4f9c}
+  .go svg{width:13px; height:13px}
+  .empty{background:var(--sign); color:#fff; font-family:Overpass,sans-serif; font-weight:800; font-size:20px; padding:18px; border-radius:6px}
+
+  .ask{position:fixed; right:14px; bottom:14px; z-index:40; display:flex; align-items:center; gap:10px; cursor:pointer;
+    background:var(--sign); color:#fff; border:3px solid #fff; border-radius:8px; padding:10px 16px 10px 10px; font:900 18px Overpass,sans-serif;
+    box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  .ask .badge{width:34px; height:34px; background:#fff}
+  .ask svg{width:20px; height:20px; stroke:var(--sign)}
+</style>
+</head>
+<body>
+<div class="signbar">
+  <div class="wrap">
+    <a class="brand" href="#"><span class="mark" aria-hidden="true"></span>Patrick's List</a>
+    <a class="about" href="#about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>About</a>
+  </div>
+</div>
+<div class="strip"></div>
+<div class="dest"><div class="wrap"><p>Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</p></div></div>
+<div class="wrap">
+  <section class="controls">
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="Search stops" aria-label="Search places">
+    </label>
+    <nav class="lines" id="cats" aria-label="Categories"></nav>
+  </section>
+  <main class="map" id="grid"></main>
+</div>
+<button class="ask" type="button"><span class="badge"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></span>Ask Pat</button>
+
+<script src="./data.js"></script>
+<script>
+(function(){
+  const R = window.RECS || [];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const counts = {}; R.forEach(r => counts[r.category] = (counts[r.category]||0) + 1);
+  const order = ['drink','outdoors','food','entertainment','coffee','shopping'];
+  const cats = order.filter(c => counts[c]).concat(Object.keys(counts).filter(c => !order.includes(c)));
+  const col = c => `var(--${order.includes(c) ? c : 'food'})`;
+  let cat = 'all', q = '';
+  const catsEl = document.getElementById('cats'), grid = document.getElementById('grid');
+  function drawCats(){
+    const all = `<button type="button" data-k="all" aria-pressed="${cat==='all'}"><span class="badge all" aria-hidden="true"></span>All<span class="n">${R.length}</span></button>`;
+    catsEl.innerHTML = all + cats.map(c => `<button type="button" data-k="${c}" style="--c:${col(c)}" aria-pressed="${c===cat}"><span class="badge" aria-hidden="true">${c[0].toUpperCase()}</span>${cap(c)}<span class="n">${counts[c]}</span></button>`).join('');
+  }
+  function match(r){
+    if (cat !== 'all' && r.category !== cat) return false;
+    if (!q) return true;
+    return [r.name, r.excerpt, r.address, r.category, ...(r.tags||[])].join(' ').toLowerCase().includes(q);
+  }
+  const pin = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>';
+  const ext = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+  function draw(){
+    const list = R.filter(match);
+    if (!list.length){ grid.innerHTML = '<p class="empty">No matching stops</p>'; return; }
+    grid.innerHTML = cats.filter(c => list.some(r => r.category === c)).map(c => {
+      const stops = list.filter(r => r.category === c);
+      return `<section class="line" style="--c:${col(c)}">
+        <header><span class="badge" aria-hidden="true">${c[0].toUpperCase()}</span><h2>${cap(c)}</h2><span class="ct">${stops.length}</span></header>
+        <ol class="stops">${stops.map(r => `
+          <li class="stop"><article>
+            <h3>${esc(r.name)}</h3>
+            ${r.excerpt ? `<p>${esc(r.excerpt)}</p>` : ''}
+            ${r.address ? `<div class="addr">${pin}<span>${esc(r.address)}</span></div>` : ''}
+            <div class="tags">${(r.tags||[]).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+            ${r.external_url ? `<a class="go" href="${esc(r.external_url)}" target="_blank" rel="noopener">Website${ext}</a>` : ''}
+          </article></li>`).join('')}
+        </ol></section>`;
+    }).join('');
+  }
+  catsEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.k; drawCats(); draw(); });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); draw(); });
+  drawCats(); draw();
+})();
+</script>
+</body>
+</html>

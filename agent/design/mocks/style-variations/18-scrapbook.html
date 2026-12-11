@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Kalam:wght@400;700&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  :root{ --kraft:#c49a6c; --kraft2:#b78a5c; --ink:#2a2320; --pen:#1f3b73; --white:#fbf8f1; }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    color:var(--ink); font-family:Kalam,cursive; font-size:16px; line-height:1.35; overflow-x:hidden;
+    background-color:var(--kraft);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .08' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      radial-gradient(ellipse at 30% 10%, #d3aa7c, transparent 60%),
+      radial-gradient(ellipse at 80% 90%, var(--kraft2), transparent 60%);
+  }
+  a{color:inherit}
+  .wrap{max-width:1140px; margin:0 auto; padding:0 16px}
+  header.top{display:flex; justify-content:space-between; align-items:center; padding:16px 0 0}
+  .brand{font-family:Caveat,cursive; font-weight:700; font-size:30px; text-decoration:none; color:var(--ink)}
+  .about{font-family:"Special Elite",monospace; font-size:16px; text-decoration:none; background:var(--white); padding:5px 10px 3px; transform:rotate(2deg); box-shadow:1px 2px 3px rgba(0,0,0,.25); position:relative}
+
+  .tape{position:absolute; width:84px; height:26px; opacity:.85; box-shadow:0 1px 2px rgba(0,0,0,.12);
+    clip-path:polygon(2% 0,98% 4%,100% 30%,97% 60%,100% 100%,3% 96%,0 70%,3% 40%); }
+  .t1{background:repeating-linear-gradient(45deg,#f2b5c4 0 6px,#f7cfd9 6px 12px)}
+  .t2{background:repeating-linear-gradient(90deg,#9fd0c7 0 8px,#bde0d9 8px 16px)}
+  .t3{background:radial-gradient(circle,#fff6 2px,transparent 2.5px) 0 0/9px 9px, #f3d36b}
+  .t4{background:repeating-linear-gradient(-45deg,#a9b8e6 0 5px,#c8d2f0 5px 10px)}
+
+  .title{position:relative; margin:26px auto 6px; max-width:560px; background:var(--white); padding:22px 20px 18px; transform:rotate(-1.5deg);
+    box-shadow:2px 4px 10px rgba(40,25,10,.35);
+    background-image:repeating-linear-gradient(180deg, transparent 0 27px, #b9cbe6 27px 28px); background-position:0 14px}
+  .title::before{content:""; position:absolute; left:28px; top:0; bottom:0; width:2px; background:#e59a9a}
+  .title .tape{top:-12px; left:50%; margin-left:-42px; transform:rotate(-4deg)}
+  .title h1{font-family:Caveat,cursive; font-weight:700; font-size:clamp(52px,15vw,88px); line-height:.9; margin:0 0 6px 20px; color:var(--pen)}
+  .title p{font-size:18px; margin:0 0 0 22px}
+
+  .controls{margin:30px 0 8px}
+  .search{display:flex; align-items:center; gap:10px; background:var(--white); padding:4px 14px; transform:rotate(.6deg); box-shadow:1px 3px 6px rgba(40,25,10,.3); position:relative}
+  .search::after{content:""; position:absolute; right:-6px; top:-10px; width:60px; height:22px; transform:rotate(18deg); background:repeating-linear-gradient(90deg,#9fd0c7 0 8px,#bde0d9 8px 16px); opacity:.85}
+  .search svg{width:22px; height:22px; stroke:var(--ink); flex:none}
+  .search input{flex:1; min-width:0; border:none; outline:none; background:transparent; font:400 19px "Special Elite",monospace; color:var(--ink); padding:12px 0}
+  .cats{display:flex; flex-wrap:wrap; gap:12px 10px; margin:22px 0 0}
+  .cats button{font:400 16px "Special Elite",monospace; color:var(--ink); background:#efe4c8; border:none; border-radius:0; padding:7px 11px 5px; cursor:pointer;
+    box-shadow:1px 2px 3px rgba(40,25,10,.3); clip-path:polygon(0 4%,4% 0,96% 2%,100% 0,98% 50%,100% 100%,3% 98%,0 100%,2% 50%)}
+  .cats button:nth-child(odd){transform:rotate(-1.5deg)} .cats button:nth-child(even){transform:rotate(1.2deg)}
+  .cats button span{font-family:Caveat,cursive; font-weight:700; font-size:20px; color:#b3372f; margin-left:4px}
+  .cats button[aria-pressed="true"]{background:var(--ink); color:var(--white)}
+  .cats button[aria-pressed="true"] span{color:#f3d36b}
+
+  .board{display:grid; grid-template-columns:1fr; gap:34px 26px; margin:36px 0 120px; padding:0 10px}
+  @media (min-width:700px){.board{grid-template-columns:1fr 1fr}}
+  @media (min-width:1040px){.board{grid-template-columns:1fr 1fr 1fr}}
+  .pola{position:relative; background:var(--white); padding:14px 14px 16px; box-shadow:2px 5px 12px rgba(40,25,10,.4); max-width:360px; width:100%; justify-self:center}
+  .pola .tape{top:-13px}
+  .pola .photo{aspect-ratio:1/.82; position:relative; overflow:hidden; box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+  .pola .photo svg{position:absolute; inset:0; width:100%; height:100%}
+  .pola .photo::after{content:""; position:absolute; inset:0; background:linear-gradient(135deg,rgba(255,255,255,.25),transparent 40%,rgba(0,0,0,.08)); pointer-events:none}
+  .pola h2{font-family:Caveat,cursive; font-weight:700; font-size:32px; line-height:1; margin:12px 2px 4px; color:var(--pen)}
+  .pola p.ex{margin:0 2px 8px; font-size:16px}
+  .pola .addr{display:flex; gap:5px; font-family:"Special Elite",monospace; font-size:13px; margin:0 2px 8px; color:#4a3f38}
+  .pola .addr svg{flex:none; width:15px; height:15px; stroke:#4a3f38; margin-top:1px}
+  .tags{display:flex; flex-wrap:wrap; gap:4px 10px; margin:0 2px; font-family:Caveat,cursive; font-size:20px; color:#b3372f}
+  .go{display:inline-flex; align-items:center; gap:5px; margin:8px 2px 0; font-family:"Special Elite",monospace; font-size:14px; color:var(--pen)}
+  .go svg{width:14px; height:14px}
+  .empty{grid-column:1/-1; text-align:center; font-family:Caveat,cursive; font-size:34px}
+
+  .ask{position:fixed; right:14px; bottom:16px; z-index:50; display:flex; align-items:center; gap:8px; cursor:pointer;
+    font:700 24px Caveat,cursive; color:var(--ink); background:#f3d36b; border:none; border-radius:0; padding:12px 18px 10px; transform:rotate(-3deg);
+    box-shadow:2px 4px 8px rgba(40,25,10,.45)}
+  .ask::before{content:""; position:absolute; top:-10px; left:50%; width:54px; height:20px; margin-left:-27px; transform:rotate(4deg); background:repeating-linear-gradient(45deg,#f2b5c4 0 6px,#f7cfd9 6px 12px); opacity:.9}
+  .ask svg{width:22px; height:22px; stroke:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">Patrick's List</a>
+    <a class="about" href="#about">About</a>
+  </header>
+  <section class="title">
+    <span class="tape t3"></span>
+    <h1>Patrick's List</h1>
+    <p>Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</p>
+  </section>
+  <section class="controls">
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="search..." aria-label="Search places">
+    </label>
+    <nav class="cats" id="cats" aria-label="Categories"></nav>
+  </section>
+  <main class="board" id="grid"></main>
+</div>
+<button class="ask" type="button"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Ask Pat</button>
+
+<script src="./data.js"></script>
+<script>
+(function(){
+  const R = window.RECS || [];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const counts = {}; R.forEach(r => counts[r.category] = (counts[r.category]||0) + 1);
+  const order = ['drink','outdoors','food','entertainment','coffee','shopping'];
+  const cats = order.filter(c => counts[c]).concat(Object.keys(counts).filter(c => !order.includes(c)));
+
+  // Hand-drawn SVG "snapshots" per category, viewBox 200x164. No photos.
+  const art = {
+    drink: `<rect width="200" height="164" fill="#e9a23b"/><rect y="104" width="200" height="60" fill="#8a4b22"/>
+      <circle cx="160" cy="34" r="16" fill="#fbe3a1" opacity=".8"/>
+      <path d="M70 40h46l-6 70a6 6 0 0 1-6 5H82a6 6 0 0 1-6-5Z" fill="#fff4d6" opacity=".35" stroke="#5a2e12" stroke-width="3"/>
+      <path d="M74 60h38l-4 48a5 5 0 0 1-5 4H83a5 5 0 0 1-5-4Z" fill="#f4c23a"/>
+      <path d="M70 40c4-10 14-12 20-6 6-8 20-6 24 4" fill="#fffaf0" stroke="#5a2e12" stroke-width="3"/>
+      <path d="M116 56h10a10 10 0 0 1 0 28h-12" fill="none" stroke="#5a2e12" stroke-width="5"/>
+      <circle cx="88" cy="80" r="2.5" fill="#fffaf0"/><circle cx="98" cy="94" r="2" fill="#fffaf0"/><circle cx="92" cy="70" r="1.8" fill="#fffaf0"/>`,
+    outdoors: `<rect width="200" height="164" fill="#f4c46a"/><circle cx="140" cy="54" r="22" fill="#fff1c9"/>
+      <path d="M0 120 L46 64 L76 98 L112 46 L162 110 L200 86 V164 H0Z" fill="#b5532b"/>
+      <path d="M0 140 L60 112 L120 132 L200 116 V164 H0Z" fill="#6b7a3a"/>
+      <path d="M40 164 V128 M40 136 h-8 v-8 M40 140 h9 v-10" stroke="#2f4a22" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M160 164 V134 M160 142 h-7 v-6" stroke="#2f4a22" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    food: `<rect width="200" height="164" fill="#d94f3d"/>
+      <path d="M0 0h200v164H0z" fill="url(#gch)" opacity=".25"/>
+      <defs><pattern id="gch" width="28" height="28" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#fff"/><rect x="14" y="14" width="14" height="14" fill="#fff"/></pattern></defs>
+      <circle cx="100" cy="84" r="50" fill="#fbf4e6" stroke="#7a2a1e" stroke-width="3"/><circle cx="100" cy="84" r="36" fill="none" stroke="#e6d6bb" stroke-width="3"/>
+      <path d="M44 40v34m-6-34v18a6 6 0 0 0 12 0V40M44 74v56" stroke="#3a2a22" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M158 40c-10 8-10 30 0 34v56" stroke="#3a2a22" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="90" cy="78" r="9" fill="#e9a23b"/><circle cx="110" cy="92" r="8" fill="#6b7a3a"/><circle cx="106" cy="72" r="6" fill="#d94f3d"/>`,
+    entertainment: `<rect width="200" height="164" fill="#2c2752"/>
+      <path d="M20 0 L64 164 H0 V0Z M180 0 L136 164 H200 V0Z" fill="#7a2d5e"/>
+      <path d="M100 0 L60 164 H140Z" fill="#f3d36b" opacity=".35"/>
+      <rect x="54" y="66" width="92" height="48" rx="4" fill="#f3d36b" transform="rotate(-8 100 90)"/>
+      <circle cx="56" cy="96" r="8" fill="#2c2752" transform="rotate(-8 100 90)"/><circle cx="144" cy="84" r="8" fill="#2c2752" transform="rotate(-8 100 90)"/>
+      <path d="M80 80h40M78 94h44" stroke="#2c2752" stroke-width="4" stroke-dasharray="6 5" transform="rotate(-8 100 90)"/>`,
+    coffee: `<rect width="200" height="164" fill="#9fd0c7"/><rect y="116" width="200" height="48" fill="#6e4a32"/>
+      <path d="M64 64h64v34a28 28 0 0 1-28 28h-8a28 28 0 0 1-28-28Z" fill="#fbf4e6" stroke="#3a2a22" stroke-width="3"/>
+      <path d="M128 74h8a12 12 0 0 1 0 24h-9" fill="none" stroke="#3a2a22" stroke-width="5"/>
+      <ellipse cx="96" cy="64" rx="32" ry="6" fill="#7a4a2a"/>
+      <path d="M84 50c-6-8 6-12 0-20M100 50c-6-8 6-12 0-20M116 50c-6-8 6-12 0-20" stroke="#fbf4e6" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+    shopping: `<rect width="200" height="164" fill="#a9b8e6"/>
+      <path d="M0 0h200v164H0z" fill="url(#stp)"/><defs><pattern id="stp" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="10" height="20" fill="#fff" opacity=".22"/></pattern></defs>
+      <path d="M58 60h84l8 82H50Z" fill="#f2b5c4" stroke="#3a2a22" stroke-width="3"/>
+      <path d="M78 76V54a22 22 0 0 1 44 0v22" fill="none" stroke="#3a2a22" stroke-width="4"/>
+      <circle cx="78" cy="78" r="4" fill="#3a2a22"/><circle cx="122" cy="78" r="4" fill="#3a2a22"/>`
+  };
+  const tapes = ['t1','t2','t3','t4'];
+  const rot = [-2.4, 1.6, -1, 2.2, -1.8, 0.8, 2.6, -2.8];
+
+  let cat = 'all', q = '';
+  const catsEl = document.getElementById('cats'), grid = document.getElementById('grid');
+  function drawCats(){
+    const all = [['all','All',R.length]].concat(cats.map(c => [c, cap(c), counts[c]]));
+    catsEl.innerHTML = all.map(([k,l,n]) => `<button type="button" data-k="${k}" aria-pressed="${k===cat}">${l}<span>${n}</span></button>`).join('');
+  }
+  function match(r){
+    if (cat !== 'all' && r.category !== cat) return false;
+    if (!q) return true;
+    return [r.name, r.excerpt, r.address, r.category, ...(r.tags||[])].join(' ').toLowerCase().includes(q);
+  }
+  function draw(){
+    const list = R.filter(match);
+    grid.innerHTML = list.length ? list.map((r,i) => {
+      const k = R.indexOf(r);
+      const left = [18, 60, 36, 70][k % 4];
+      return `
+      <article class="pola" style="transform:rotate(${rot[k % rot.length]}deg)">
+        <span class="tape ${tapes[k % 4]}" style="left:${left}%;margin-left:-42px;transform:rotate(${k%2? 6 : -5}deg)"></span>
+        <div class="photo" style="filter:hue-rotate(${(k%5-2)*16}deg)"><svg viewBox="0 0 200 164" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art[r.category] || art.food}</svg></div>
+        <h2>${esc(r.name)}</h2>
+        ${r.excerpt ? `<p class="ex">${esc(r.excerpt)}</p>` : ''}
+        ${r.address ? `<div class="addr"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span>${esc(r.address)}</span></div>` : ''}
+        <div class="tags">${(r.tags||[]).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+        ${r.external_url ? `<a class="go" href="${esc(r.external_url)}" target="_blank" rel="noopener">Website<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>` : ''}
+      </article>`; }).join('') : '<p class="empty">No matching places.</p>';
+  }
+  catsEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.k; drawCats(); draw(); });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); draw(); });
+  drawCats(); draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#0a0a0a; --paper:#ffffff; --red:#e3120b; --grey:#6b6b6b; --rule:#0a0a0a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { word-spacing:0.06em; background:var(--paper); color:var(--ink); font-family:'Inter Tight', 'Helvetica Neue', Helvetica, Arial, sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:inherit; text-decoration:none; }
+  .wrap { padding:0 16px; max-width:1240px; margin:0 auto; }
+  /* header */
+  header.top { display:grid; grid-template-columns:1fr auto; align-items:start; border-bottom:6px solid var(--ink); padding:16px 0 12px; }
+  .brand { display:flex; gap:10px; align-items:flex-start; }
+  .brand .sq { width:22px; height:22px; background:var(--red); flex:none; margin-top:4px; }
+  .brand h1 { font-size:30px; line-height:0.95; font-weight:900; letter-spacing:-0.04em; }
+  .about { font-size:15px; font-weight:700; border-bottom:2px solid var(--ink); padding-bottom:1px; margin-top:6px; }
+  .about:hover { color:var(--red); border-color:var(--red); }
+  .hero { display:grid; grid-template-columns:1fr; gap:12px; padding:28px 0 24px; border-bottom:1px solid var(--rule); }
+  .hero .big { font-size:120px; font-weight:900; letter-spacing:-0.07em; line-height:0.78; }
+  .hero .big span { color:var(--red); }
+  .hero p { font-size:20px; line-height:1.15; font-weight:500; letter-spacing:-0.015em; max-width:22ch; }
+  /* search */
+  .search { display:grid; grid-template-columns:28px 1fr; align-items:center; border-bottom:1px solid var(--rule); padding:10px 0; }
+  .search svg { width:20px; height:20px; }
+  .search input { font:500 18px/1.2 'Inter Tight', sans-serif; border:0; outline:0; background:transparent; color:var(--ink); padding:8px 0; width:100%; letter-spacing:-0.01em; }
+  .search input::placeholder { color:var(--grey); }
+  /* index (filters) */
+  .index-label { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:18px 0 6px; color:var(--grey); }
+  .index { list-style:none; border-top:1px solid var(--rule); }
+  .index li { border-bottom:1px solid var(--rule); }
+  .index button { all:unset; cursor:pointer; display:grid; grid-template-columns:36px 1fr auto; align-items:baseline; width:100%; padding:9px 0; font-size:20px; font-weight:700; letter-spacing:-0.02em; }
+  .index button .n { font-size:12px; font-weight:500; color:var(--grey); font-variant-numeric:tabular-nums; }
+  .index button .c { font-size:20px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .index button[aria-pressed="true"] { color:var(--red); }
+  .index button[aria-pressed="true"] .n { color:var(--red); }
+  .index button:focus-visible { outline:2px solid var(--red); outline-offset:2px; }
+  /* list */
+  .list-head { display:grid; grid-template-columns:1fr auto; align-items:end; padding:40px 0 8px; border-bottom:6px solid var(--ink); }
+  .list-head h2 { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; }
+  .list-head .count { font-size:44px; font-weight:900; letter-spacing:-0.05em; line-height:0.8; font-variant-numeric:tabular-nums; }
+  .places { list-style:none; display:grid; grid-template-columns:1fr; }
+  .place { display:grid; grid-template-columns:76px 1fr; column-gap:12px; border-bottom:1px solid var(--rule); padding:16px 0 18px; }
+  .place .num { font-size:64px; font-weight:900; letter-spacing:-0.07em; line-height:0.78; font-variant-numeric:tabular-nums; }
+  .place .cat { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:var(--red); margin-bottom:6px; }
+  .place h3 { font-size:22px; font-weight:800; letter-spacing:-0.03em; line-height:1.05; }
+  .place h3 a { display:inline-flex; gap:4px; align-items:flex-start; }
+  .place h3 a svg { width:16px; height:16px; margin-top:3px; flex:none; }
+  .place h3 a:hover { color:var(--red); }
+  .place p.ex { font-size:15px; line-height:1.35; margin-top:8px; max-width:46ch; }
+  .place .addr { font-size:13px; color:var(--grey); margin-top:8px; line-height:1.3; }
+  .place .tags { font-size:13px; font-weight:500; margin-top:8px; display:flex; flex-wrap:wrap; gap:2px 12px; }
+  .place .tags span::before { content:"/"; color:var(--red); margin-right:3px; }
+  .empty { padding:40px 0; font-size:20px; font-weight:700; }
+  footer { height:120px; }
+  /* ask pat */
+  .ask { position:fixed; right:16px; bottom:16px; display:flex; align-items:center; gap:10px; background:var(--red); color:#fff; border:0; padding:14px 18px; font:800 16px 'Inter Tight', sans-serif; letter-spacing:-0.01em; cursor:pointer; }
+  .ask svg { width:20px; height:20px; }
+  .ask:hover { background:var(--ink); }
+  @media (min-width: 860px) {
+    .wrap { padding:0 40px; }
+    .brand h1 { font-size:40px; }
+    .hero { grid-template-columns:repeat(12, 1fr); column-gap:24px; padding:56px 0 48px; }
+    .hero .big { grid-column:1 / span 7; font-size:260px; }
+    .hero p { grid-column:9 / span 4; align-self:end; font-size:26px; }
+    .layout { display:grid; grid-template-columns:repeat(12, 1fr); column-gap:24px; }
+    .side { grid-column:1 / span 3; position:sticky; top:16px; align-self:start; }
+    .main { grid-column:4 / span 9; }
+    .list-head { padding-top:18px; }
+    .places { grid-template-columns:1fr 1fr; column-gap:24px; }
+    .place { grid-template-columns:96px 1fr; }
+    .place .num { font-size:84px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#"><span class="sq" aria-hidden="true"></span><h1>Patrick's<br>List</h1></a>
+    <a class="about" href="#about">About</a>
+  </header>
+  <section class="hero">
+    <div class="big" id="bigcount">37<span>.</span></div>
+    <p>Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</p>
+  </section>
+  <div class="layout">
+    <aside class="side">
+      <label class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.6-4.6"/></svg>
+        <input id="q" type="search" placeholder="Search places" autocomplete="off" aria-label="Search places">
+      </label>
+      <div class="index-label">Index</div>
+      <ul class="index" id="filters"></ul>
+    </aside>
+    <main class="main">
+      <div class="list-head"><h2 id="listtitle">All places</h2><div class="count" id="count">37</div></div>
+      <ol class="places" id="places"></ol>
+    </main>
+  </div>
+  <footer></footer>
+</div>
+<button class="ask" type="button" aria-label="Ask Pat">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="miter" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+  Ask Pat
+</button>
+<script src="./data.js"></script>
+<script>
+(function(){
+  const RECS = window.RECS || [];
+  const LABEL = { drink:'Drink', outdoors:'Outdoors', food:'Food', entertainment:'Entertainment', coffee:'Coffee', shopping:'Shopping' };
+  const counts = {};
+  RECS.forEach(r => counts[r.category] = (counts[r.category]||0) + 1);
+  const cats = Object.keys(counts).sort((a,b) => counts[b]-counts[a] || Object.keys(LABEL).indexOf(a)-Object.keys(LABEL).indexOf(b));
+  const label = c => LABEL[c] || (c.charAt(0).toUpperCase()+c.slice(1));
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const pad = n => String(n).padStart(2,'0');
+  let cat = 'all', q = '';
+
+  const filtersEl = document.getElementById('filters');
+  const opts = [{key:'all', name:'All', n:RECS.length}].concat(cats.map(c => ({key:c, name:label(c), n:counts[c]})));
+  filtersEl.innerHTML = opts.map((o,i) =>
+    `<li><button type="button" data-cat="${o.key}" aria-pressed="${o.key==='all'}"><span class="n">${pad(i)}</span><span>${esc(o.name)}</span><span class="c">${o.n}</span></button></li>`).join('');
+  filtersEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    cat = b.dataset.cat;
+    filtersEl.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x===b)));
+    render();
+  });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); render(); });
+
+  const extIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>';
+
+  function match(r){
+    if (cat !== 'all' && r.category !== cat) return false;
+    if (!q) return true;
+    return [r.name, r.excerpt, r.address, r.category, (r.tags||[]).join(' ')].join(' ').toLowerCase().includes(q);
+  }
+  function render(){
+    const list = RECS.map((r,i) => ({r, i})).filter(x => match(x.r));
+    document.getElementById('count').textContent = pad(list.length);
+    document.getElementById('listtitle').textContent = cat === 'all' ? 'All places' : label(cat);
+    const el = document.getElementById('places');
+    if (!list.length) { el.innerHTML = '<li class="empty">No places match.</li>'; return; }
+    el.innerHTML = list.map(({r,i}) => {
+      const name = r.external_url ? `<a href="${esc(r.external_url)}" target="_blank" rel="noopener">${esc(r.name)}${extIcon}</a>` : esc(r.name);
+      return `<li class="place" data-place>
+        <div class="num">${pad(i+1)}</div>
+        <div>
+          <div class="cat">${esc(label(r.category))}</div>
+          <h3>${name}</h3>
+          ${r.excerpt ? `<p class="ex">${esc(r.excerpt)}</p>` : ''}
+          ${r.address ? `<div class="addr">${esc(r.address)}</div>` : ''}
+          <div class="tags">${(r.tags||[]).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+        </div>
+      </li>`;
+    }).join('');
+  }
+  render();
+})();
+</script>
+</body>
+</html>

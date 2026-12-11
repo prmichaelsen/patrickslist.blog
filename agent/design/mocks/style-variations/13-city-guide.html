@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Alegreya+Sans+SC:wght@500;700&family=Alegreya+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --paper:#f4eedf; --paper2:#ebe3cf; --ink:#221f18; --olive:#5d5f2e; --ox:#6e1d1f; --muted:#6f6a58; --rule:#b9b19a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--paper); color:var(--ink); font-family:'Newsreader', Georgia, serif; -webkit-font-smoothing:antialiased; }
+  a { color:inherit; text-decoration:none; }
+  .sc { font-family:'Alegreya Sans SC', sans-serif; font-weight:700; letter-spacing:0.09em; }
+  .wrap { max-width:1120px; margin:0 auto; padding:0 18px 120px; }
+
+  .topbar { display:flex; justify-content:space-between; align-items:baseline; padding:14px 0 10px; border-bottom:1px solid var(--ink); }
+  .topbar .brand { font-size:21px; font-weight:600; letter-spacing:-0.01em; }
+  .topbar .brand i { color:var(--ox); font-weight:500; }
+  .topbar .about { font-size:15px; color:var(--ox); border-bottom:1px solid currentColor; }
+
+  .masthead { text-align:center; padding:22px 0 16px; border-bottom:3px double var(--ink); }
+  .masthead .kick { font-size:13px; color:var(--olive); display:flex; justify-content:center; align-items:center; gap:10px; }
+  .masthead .kick::before, .masthead .kick::after { content:""; height:1px; width:34px; background:var(--olive); }
+  .masthead h1 { font-size:96px; line-height:0.9; font-weight:500; letter-spacing:-0.035em; margin:8px 0 6px; }
+  .masthead h1 em { font-style:italic; color:var(--ox); }
+  .masthead p { font-style:italic; font-size:18px; line-height:1.35; color:var(--ink); max-width:30ch; margin:0 auto; }
+  .masthead .coord { margin-top:12px; font-size:12.5px; color:var(--muted); display:flex; justify-content:center; gap:14px; }
+
+  .tools { padding:14px 0 0; }
+  .search { display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--ink); padding:4px 0; }
+  .search svg { width:18px; height:18px; color:var(--olive); flex:none; }
+  .search input { font:italic 400 19px 'Newsreader', Georgia, serif; border:0; outline:0; background:transparent; width:100%; padding:8px 0; color:var(--ink); }
+  .search input::placeholder { color:var(--muted); }
+  .sections { display:flex; flex-wrap:wrap; gap:0; padding:10px 0 12px; border-bottom:1px solid var(--rule); }
+  .sections button { all:unset; cursor:pointer; font-family:'Alegreya Sans SC', sans-serif; font-weight:700; letter-spacing:0.08em; font-size:15px; color:var(--muted); padding:6px 12px 6px 0; margin-right:12px; position:relative; }
+  .sections button sup { font-family:'Newsreader', serif; font-weight:500; letter-spacing:0; font-size:12px; color:var(--olive); margin-left:2px; vertical-align:super; }
+  .sections button[aria-pressed="true"] { color:var(--ox); }
+  .sections button[aria-pressed="true"]::after { content:""; position:absolute; left:0; right:12px; bottom:2px; height:2px; background:var(--ox); }
+  .sections button:focus-visible { outline:1px solid var(--ox); outline-offset:2px; }
+
+  .dept { display:flex; justify-content:space-between; align-items:baseline; padding:22px 0 8px; border-bottom:1px solid var(--ink); }
+  .dept h2 { font-size:26px; font-weight:500; font-style:italic; letter-spacing:-0.01em; }
+  .dept .n { font-size:13px; color:var(--muted); }
+
+  .listing { list-style:none; counter-reset:entry; }
+  .entry { display:grid; grid-template-columns:30px 1fr; column-gap:10px; padding:14px 0 15px; border-bottom:1px solid var(--rule); }
+  .entry .no { font-size:15px; font-weight:500; color:var(--olive); font-variant-numeric:oldstyle-nums; padding-top:2px; }
+  .entry .kicker { font-size:12.5px; color:var(--ox); margin-bottom:2px; }
+  .entry h3 { font-size:23px; font-weight:600; line-height:1.1; letter-spacing:-0.012em; }
+  .entry h3 a { border-bottom:1px solid transparent; }
+  .entry h3 a:hover { border-bottom-color:var(--ox); }
+  .entry h3 a svg { width:13px; height:13px; color:var(--ox); margin-left:3px; vertical-align:2px; }
+  .entry p { font-size:17px; line-height:1.42; margin-top:4px; }
+  .entry .meta { font-family:'Alegreya Sans', sans-serif; font-size:13.5px; color:var(--muted); margin-top:6px; line-height:1.4; }
+  .entry .meta .addr { color:var(--ink); }
+  .entry .meta .tags { font-family:'Alegreya Sans SC', sans-serif; font-weight:500; letter-spacing:0.06em; color:var(--olive); }
+  .entry .meta .sep { display:inline-block; width:3px; height:3px; border-radius:50%; background:var(--muted); vertical-align:middle; margin:0 7px; }
+  .empty { padding:30px 0; font-style:italic; font-size:20px; color:var(--muted); }
+
+  .ask { position:fixed; right:16px; bottom:16px; display:flex; align-items:center; gap:9px; background:var(--ox); color:var(--paper); border:0; padding:12px 18px 12px 14px; font-family:'Alegreya Sans SC', sans-serif; font-weight:700; font-size:16px; letter-spacing:0.08em; cursor:pointer; box-shadow:0 0 0 4px var(--paper), 0 0 0 5px var(--ox); }
+  .ask svg { width:19px; height:19px; }
+  .ask:hover { background:var(--olive); }
+
+  @media (min-width: 820px) {
+    .wrap { padding:0 40px 120px; }
+    .masthead { padding:36px 0 26px; }
+    .masthead h1 { font-size:168px; }
+    .masthead p { font-size:21px; }
+    .tools { display:grid; grid-template-columns:280px 1fr; column-gap:32px; align-items:end; }
+    .sections { border-bottom:0; padding:0 0 4px; }
+    .tools { border-bottom:1px solid var(--rule); padding-bottom:10px; }
+    .listing { column-count:2; column-gap:44px; column-rule:1px solid var(--rule); }
+    .entry { break-inside:avoid; }
+  }
+  @media (min-width: 1100px) {
+    .listing { column-count:3; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="brand" href="#">Patrick's <i>List</i></a>
+    <a class="about" href="#about">About</a>
+  </div>
+  <header class="masthead">
+    <div class="kick sc">Priest &amp; University</div>
+    <h1>Tem<em>pe</em></h1>
+    <p>Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</p>
+    <div class="coord sc"><span id="total">37 places</span></div>
+  </header>
+  <div class="tools">
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="Search places" autocomplete="off" aria-label="Search places">
+    </label>
+    <nav class="sections" id="filters" aria-label="Categories"></nav>
+  </div>
+  <div class="dept"><h2 id="depttitle">All places</h2><span class="n sc" id="deptcount">37</span></div>
+  <ol class="listing" id="places"></ol>
+</div>
+<button class="ask" type="button" aria-label="Ask Pat">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+  Ask Pat
+</button>
+<script src="./data.js"></script>
+<script>
+(function(){
+  const RECS = window.RECS || [];
+  const ORDER = ['drink','outdoors','food','entertainment','coffee','shopping'];
+  const LABEL = { drink:'Drink', outdoors:'Outdoors', food:'Food', entertainment:'Entertainment', coffee:'Coffee', shopping:'Shopping' };
+  const counts = {};
+  RECS.forEach(r => counts[r.category] = (counts[r.category]||0) + 1);
+  const cats = Object.keys(counts).sort((a,b) => counts[b]-counts[a] || ORDER.indexOf(a)-ORDER.indexOf(b));
+  const label = c => LABEL[c] || (c.charAt(0).toUpperCase()+c.slice(1));
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  let cat = 'all', q = '';
+  document.getElementById('total').textContent = RECS.length + ' places';
+
+  const fEl = document.getElementById('filters');
+  fEl.innerHTML = [{k:'all', l:'All', n:RECS.length}].concat(cats.map(c => ({k:c, l:label(c), n:counts[c]})))
+    .map(o => `<button type="button" data-cat="${o.k}" aria-pressed="${o.k==='all'}">${esc(o.l)}<sup>${o.n}</sup></button>`).join('');
+  fEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    cat = b.dataset.cat;
+    fEl.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x===b)));
+    render();
+  });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); render(); });
+
+  const ext = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>';
+  function match(r){
+    if (cat !== 'all' && r.category !== cat) return false;
+    if (!q) return true;
+    return [r.name, r.excerpt, r.address, r.category, (r.tags||[]).join(' ')].join(' ').toLowerCase().includes(q);
+  }
+  function render(){
+    const list = RECS.filter(match);
+    document.getElementById('depttitle').textContent = cat === 'all' ? 'All places' : label(cat);
+    document.getElementById('deptcount').textContent = list.length + (list.length === 1 ? ' place' : ' places');
+    const el = document.getElementById('places');
+    if (!list.length) { el.innerHTML = '<li class="empty">No places match.</li>'; return; }
+    el.innerHTML = list.map((r, i) => {
+      const name = r.external_url ? `<a href="${esc(r.external_url)}" target="_blank" rel="noopener">${esc(r.name)}${ext}</a>` : esc(r.name);
+      const meta = [];
+      if (r.address) meta.push(`<span class="addr">${esc(r.address)}</span>`);
+      if ((r.tags||[]).length) meta.push(`<span class="tags">${r.tags.map(esc).join(', ')}</span>`);
+      return `<li class="entry" data-place>
+        <span class="no">${i+1}.</span>
+        <div>
+          <div class="kicker sc">${esc(label(r.category))}</div>
+          <h3>${name}</h3>
+          ${r.excerpt ? `<p>${esc(r.excerpt)}</p>` : ''}
+          <div class="meta">${meta.join('<span class="sep"></span>')}</div>
+        </div>
+      </li>`;
+    }).join('');
+  }
+  render();
+})();
+</script>
+</body>
+</html>

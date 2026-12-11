@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@500;700;800;900&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--orange:#d0602b;--teal:#1c4c53;--cream:#f2e2c0;--plum:#5a2849;--gold:#e7a43c}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--cream);color:var(--teal);font-family:Jost,system-ui,sans-serif;font-size:16px;line-height:1.5}
+  a{color:inherit}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 14px 120px}
+  header.top{display:flex;justify-content:space-between;align-items:center;padding:14px 2px}
+  .brand{font-family:"League Spartan",sans-serif;font-weight:800;font-size:16px;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;color:var(--plum)}
+  .about{font-family:"League Spartan",sans-serif;font-weight:700;font-size:14px;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;background:var(--teal);color:var(--cream);padding:8px 14px 6px}
+  .about:hover{background:var(--plum)}
+  .poster{position:relative;background:var(--teal);border:10px solid var(--teal);outline:3px solid var(--cream);outline-offset:-16px}
+  .poster svg.scene{display:block;width:100%;height:auto;aspect-ratio:4/4.1}
+  .poster .ttl{position:absolute;left:0;right:0;top:7%;text-align:center;color:var(--cream);font-family:"League Spartan",sans-serif;font-weight:900;text-transform:uppercase;line-height:.86;letter-spacing:.02em;font-size:clamp(50px,15vw,150px);margin:0}
+  .poster .ttl small{display:block;font-weight:700;font-size:.24em;letter-spacing:.42em;margin-bottom:.35em;color:var(--gold)}
+  .poster .ttl .l2{display:block}
+  .poster .band{background:var(--teal);color:var(--cream);text-align:center;font-family:"League Spartan",sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:15px;line-height:1.35;padding:16px 22px 12px}
+  .controls{display:grid;gap:14px;margin:26px 0 26px}
+  .search{display:flex;align-items:center;gap:10px;background:#fbf3df;border:3px solid var(--teal);padding:0 14px}
+  .search input{flex:1;min-width:0;border:0;background:transparent;font-family:Jost,sans-serif;font-size:18px;padding:12px 0;color:var(--teal);outline:none}
+  .search input::placeholder{color:#5d8085}
+  .filters{display:flex;flex-wrap:wrap;gap:8px}
+  .filters button{display:flex;align-items:center;gap:8px;border:0;background:var(--cream);box-shadow:inset 0 0 0 3px var(--teal);color:var(--teal);font-family:"League Spartan",sans-serif;font-weight:800;font-size:14px;letter-spacing:.12em;text-transform:uppercase;padding:10px 12px 8px;cursor:pointer}
+  .filters button .c{background:var(--teal);color:var(--cream);padding:2px 6px 0;font-size:12px;letter-spacing:.04em}
+  .filters button[aria-pressed="true"]{background:var(--orange);color:var(--cream);box-shadow:inset 0 0 0 3px var(--orange)}
+  .filters button[aria-pressed="true"] .c{background:var(--cream);color:var(--orange)}
+  .tiles{display:grid;grid-template-columns:1fr;gap:16px}
+  .tile{display:flex;flex-direction:column;background:var(--c1);color:var(--cream);border:6px solid var(--c1);outline:2px solid var(--cream);outline-offset:-12px;padding:0}
+  .tile .art{display:block;width:100%;height:74px}
+  .tile .body{padding:12px 18px 20px;display:flex;flex-direction:column;flex:1}
+  .tile .cat{font-family:"League Spartan",sans-serif;font-weight:700;font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--c2)}
+  .tile h2{font-family:"League Spartan",sans-serif;font-weight:900;text-transform:uppercase;font-size:27px;line-height:.98;letter-spacing:.01em;margin:6px 0 10px}
+  .tile h2 a{text-decoration:none}
+  .tile h2 a:hover{color:var(--c2)}
+  .tile p{margin:0 0 12px;font-size:16px}
+  .tile .meta{margin-top:auto;border-top:2px solid var(--c2);padding-top:8px;font-size:14px;display:grid;gap:4px}
+  .tile .addr{display:flex;gap:6px}
+  .tile .addr svg{flex:none;margin-top:3px;color:var(--c2)}
+  .tile .tags{font-family:"League Spartan",sans-serif;font-weight:600;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--c2)}
+  .t-drink{--c1:var(--plum);--c2:var(--gold)}
+  .t-outdoors{--c1:var(--orange);--c2:var(--cream)}
+  .t-food{--c1:var(--teal);--c2:var(--gold)}
+  .t-entertainment{--c1:var(--plum);--c2:#f0a27c}
+  .t-coffee{--c1:#7a3b1f;--c2:var(--gold)}
+  .t-shopping{--c1:var(--teal);--c2:#f0a27c}
+  .t-outdoors .meta{border-top-color:var(--teal)}
+  .empty{font-family:"League Spartan",sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:.1em;font-size:20px}
+  .ask{position:fixed;right:16px;bottom:16px;display:flex;align-items:center;gap:8px;background:var(--orange);color:var(--cream);border:3px solid var(--cream);outline:3px solid var(--orange);font-family:"League Spartan",sans-serif;font-weight:800;font-size:15px;letter-spacing:.16em;text-transform:uppercase;padding:13px 18px 11px;cursor:pointer;box-shadow:0 10px 24px -10px rgba(28,76,83,.7)}
+  .ask:hover{background:var(--plum);outline-color:var(--plum)}
+  @media (min-width:640px){
+    .wrap{padding:0 28px 120px}
+    .tiles{grid-template-columns:1fr 1fr}
+    .poster svg.scene{aspect-ratio:16/8}
+    .poster .ttl{font-size:clamp(48px,9vw,116px)} .poster .ttl .l2{display:inline}
+    .controls{grid-template-columns:minmax(240px,340px) 1fr;align-items:center}
+  }
+  @media (min-width:980px){ .tiles{grid-template-columns:repeat(3,1fr)} .poster .ttl{top:7%} }
+  @media (min-width:1180px){ .tiles{grid-template-columns:repeat(4,1fr)} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">Patrick's List</a>
+    <a class="about" href="/about">About</a>
+  </header>
+
+  <section class="poster">
+    <svg class="scene" viewBox="0 0 800 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect width="800" height="520" fill="#5a2849"/>
+      <rect y="150" width="800" height="70" fill="#7d3346"/>
+      <rect y="210" width="800" height="60" fill="#a8443a"/>
+      <rect y="260" width="800" height="60" fill="#d0602b"/>
+      <rect y="310" width="800" height="70" fill="#e7a43c"/>
+      <mask id="sunmask"><rect width="800" height="520" fill="#fff"/><rect y="384" width="800" height="7" fill="#000"/><rect y="402" width="800" height="10" fill="#000"/><rect y="424" width="800" height="14" fill="#000"/></mask>
+      <circle cx="400" cy="380" r="104" fill="#f2e2c0" mask="url(#sunmask)"/>
+      <path d="M0 400 L60 400 L72 352 L210 352 L222 400 L330 400 L330 520 L0 520Z" fill="#5a2849"/>
+      <path d="M500 410 L560 410 L574 330 L690 330 L706 380 L748 380 L760 410 L800 410 L800 520 L500 520Z" fill="#5a2849"/>
+      <path d="M574 330 L690 330 L694 344 L570 344Z" fill="#7d3346"/>
+      <path d="M72 352 L210 352 L213 364 L69 364Z" fill="#7d3346"/>
+      <path d="M0 440 C140 420 260 430 400 438 C540 446 660 424 800 432 L800 520 L0 520Z" fill="#1c4c53"/>
+      <path d="M0 478 C160 466 300 474 460 482 C600 489 700 474 800 478 L800 520 L0 520Z" fill="#133a40"/>
+      <g fill="#133a40">
+        <path d="M118 490 V398 a10 10 0 0 1 20 0 V490Z"/>
+        <path d="M118 446 h-14 a8 8 0 0 1 -8 -8 v-22 a6 6 0 0 1 12 0 v18 h10Z"/>
+        <path d="M138 432 h14 a8 8 0 0 0 8 -8 v-26 a6 6 0 0 0 -12 0 v22 h-10Z"/>
+        <path d="M652 496 V420 a8 8 0 0 1 16 0 V496Z"/>
+        <path d="M652 458 h-11 a6 6 0 0 1 -6 -6 v-16 a5 5 0 0 1 10 0 v13 h7Z"/>
+        <path d="M668 448 h11 a6 6 0 0 0 6 -6 v-18 a5 5 0 0 0 -10 0 v15 h-7Z"/>
+        <path d="M720 500 V462 a5 5 0 0 1 10 0 V500Z"/>
+        <path d="M730 480 h7 a4 4 0 0 0 4 -4 v-10 a3.5 3.5 0 0 0 -7 0 v8 h-4Z"/>
+      </g>
+    </svg>
+    <h1 class="ttl"><small>Tempe, AZ</small>Patrick's <span class="l2">List</span></h1>
+    <div class="band">Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</div>
+  </section>
+
+  <section class="controls">
+    <label class="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="Search places" aria-label="Search places" autocomplete="off">
+    </label>
+    <nav class="filters" id="filters" aria-label="Categories"></nav>
+  </section>
+
+  <main class="tiles" id="list"></main>
+</div>
+
+<button class="ask" type="button" aria-label="Ask Pat">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+  Ask Pat
+</button>
+
+<script src="./data.js"></script>
+<script>
+(function(){
+  const R = window.RECS || [];
+  const ORDER = ["drink","outdoors","food","entertainment","coffee","shopping"];
+  const counts = {}; R.forEach(r => counts[r.category] = (counts[r.category] || 0) + 1);
+  const cats = Object.keys(counts).sort((a,b) => counts[b]-counts[a] || ORDER.indexOf(a)-ORDER.indexOf(b));
+  const label = c => c.charAt(0).toUpperCase() + c.slice(1);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const pin = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>';
+  // Flat mini-scene per tile: banded sky + horizon, varied by index.
+  function art(i){
+    const sunX = 40 + (i * 53) % 220;
+    return `<svg class="art" viewBox="0 0 300 74" preserveAspectRatio="none" aria-hidden="true">
+      <rect width="300" height="74" fill="var(--c2)" opacity=".18"/>
+      <rect y="22" width="300" height="10" fill="var(--c2)" opacity=".28"/>
+      <rect y="38" width="300" height="10" fill="var(--c2)" opacity=".42"/>
+      <circle cx="${sunX}" cy="56" r="22" fill="var(--c2)"/>
+      <path d="M0 60 L${(i*37)%120+20} 60 L${(i*37)%120+30} 46 L${(i*37)%120+90} 46 L${(i*37)%120+100} 60 L300 60 L300 74 L0 74Z" fill="var(--c1)"/>
+    </svg>`;
+  }
+  let active = "all", q = "";
+  const $f = document.getElementById("filters"), $l = document.getElementById("list"), $q = document.getElementById("q");
+
+  function filters(){
+    const all = [["all","All",R.length]].concat(cats.map(c => [c,label(c),counts[c]]));
+    $f.innerHTML = all.map(([k,n,c]) => `<button type="button" data-k="${k}" aria-pressed="${k===active}">${n}<span class="c">${c}</span></button>`).join("");
+  }
+  function match(r){
+    if (active !== "all" && r.category !== active) return false;
+    if (!q) return true;
+    return [r.name, r.excerpt, r.address, r.category, (r.tags||[]).join(" ")].join(" ").toLowerCase().includes(q);
+  }
+  function card(r, i){
+    const name = r.external_url ? `<a href="${esc(r.external_url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name);
+    const hasMeta = r.address || (r.tags||[]).length;
+    return `<article class="tile t-${esc(r.category)}">${art(i)}<div class="body">
+      <span class="cat">${esc(label(r.category))}</span>
+      <h2>${name}</h2><p>${esc(r.excerpt)}</p>
+      ${hasMeta ? `<div class="meta">${r.address ? `<span class="addr">${pin}<span>${esc(r.address)}</span></span>` : ""}${(r.tags||[]).length ? `<span class="tags">${r.tags.map(esc).join(" / ")}</span>` : ""}</div>` : ""}
+    </div></article>`;
+  }
+  function render(){
+    const items = R.map((r,i) => [r,i]).filter(([r]) => match(r));
+    $l.innerHTML = items.length ? items.map(([r,i]) => card(r,i)).join("") : '<p class="empty">No places match.</p>';
+  }
+  $f.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; active = b.dataset.k; filters(); render(); });
+  $q.addEventListener("input", () => { q = $q.value.trim().toLowerCase(); render(); });
+  filters(); render();
+})();
+</script>
+</body>
+</html>

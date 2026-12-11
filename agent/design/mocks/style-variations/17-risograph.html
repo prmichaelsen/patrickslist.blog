@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --pink:#ff48b0; --blue:#3d5588; --paper:#f4efe4; --ink:#2b3f6b; }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--paper); color:var(--blue); font-family:Archivo,system-ui,sans-serif; font-size:16px; line-height:1.4; overflow-x:hidden}
+  body::after{ /* paper grain */
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:80; opacity:.35; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .3 0 0 0 0 .35 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  a{color:inherit}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 16px}
+  .mis{ /* misregistered two-color type */
+    color:var(--blue); text-shadow:3px 2px 0 var(--pink);
+  }
+  @supports (mix-blend-mode:multiply){ .mis{ text-shadow:none; position:relative } .mis::before{
+    content:attr(data-t); position:absolute; left:3px; top:2px; white-space:nowrap; color:var(--pink); mix-blend-mode:multiply; z-index:-1 } }
+
+  header.top{display:flex; justify-content:space-between; align-items:center; padding:14px 0; border-bottom:4px solid var(--blue)}
+  .brand{font-family:"Archivo Black",sans-serif; font-size:20px; text-decoration:none; text-transform:uppercase; letter-spacing:-.5px; isolation:isolate}
+  .about{font-weight:800; text-transform:uppercase; font-size:15px; letter-spacing:1px; text-decoration:none; background:var(--pink); color:var(--paper); padding:6px 10px; mix-blend-mode:multiply}
+
+  .poster{position:relative; padding:26px 0 30px; isolation:isolate; overflow:hidden}
+  .blob{position:absolute; border-radius:50%; mix-blend-mode:multiply; z-index:-1}
+  .blob.a{width:260px; height:260px; right:-60px; top:-20px; background:var(--pink)}
+  .blob.b{width:200px; height:200px; right:40px; top:110px; background:radial-gradient(circle, var(--blue) 1.6px, transparent 2px) 0 0/7px 7px}
+  .blob.c{width:140px; height:140px; left:-30px; bottom:-40px; background:var(--blue); opacity:.9; border-radius:0; transform:rotate(18deg)}
+  .poster h1{font-family:"Archivo Black",sans-serif; font-weight:400; text-transform:uppercase; margin:0; line-height:.82;
+    font-size:clamp(50px,14vw,150px); letter-spacing:-.04em}
+  .poster h1 .l{display:block}
+  .poster h1 .l2{color:var(--pink); mix-blend-mode:multiply; font-size:2.1em; margin-left:.2em; margin-top:-.12em}
+  .poster p{font-weight:800; font-size:18px; max-width:24ch; margin:18px 0 0; background:var(--paper); display:inline; box-decoration-break:clone; -webkit-box-decoration-break:clone; padding:2px 4px}
+
+  .controls{position:sticky; top:0; z-index:20; background:var(--paper); padding:12px 0 10px; border-top:4px solid var(--blue); border-bottom:4px solid var(--blue)}
+  .search{display:flex; align-items:center; gap:10px; background:var(--pink); padding:0 12px; mix-blend-mode:multiply}
+  .search svg{width:22px; height:22px; stroke:var(--blue); flex:none}
+  .search input{flex:1; min-width:0; background:transparent; border:none; outline:none; font:800 18px Archivo,sans-serif; color:var(--blue); padding:12px 0; text-transform:uppercase}
+  .search input::placeholder{color:var(--blue); opacity:.65}
+  .cats{display:flex; gap:6px; overflow-x:auto; margin-top:10px; scrollbar-width:none}
+  .cats::-webkit-scrollbar{display:none}
+  .cats button{flex:none; font:800 15px Archivo,sans-serif; text-transform:uppercase; letter-spacing:.5px; color:var(--blue);
+    background:transparent; border:3px solid var(--blue); border-radius:0; padding:6px 10px; cursor:pointer; display:flex; gap:6px; align-items:baseline}
+  .cats button b{font-family:"Archivo Black",sans-serif; font-weight:400; color:var(--pink); mix-blend-mode:multiply}
+  .cats button[aria-pressed="true"]{background:var(--blue); color:var(--paper)}
+  .cats button[aria-pressed="true"] b{color:var(--pink); mix-blend-mode:normal}
+
+  .grid{display:grid; grid-template-columns:1fr; gap:0; margin:0 0 120px}
+  @media (min-width:720px){.grid{grid-template-columns:1fr 1fr}}
+  @media (min-width:1080px){.grid{grid-template-columns:1fr 1fr 1fr}}
+  .card{position:relative; padding:22px 18px 22px; border-bottom:3px solid var(--blue); isolation:isolate; overflow:hidden; min-height:220px}
+  @media (min-width:720px){.card{border-right:3px solid var(--blue)}}
+  .card .num{position:absolute; right:-8px; top:-26px; font-family:"Archivo Black",sans-serif; font-size:130px; line-height:1; color:var(--pink); mix-blend-mode:multiply; z-index:-1; opacity:.85}
+  .card .shape{position:absolute; z-index:-1; mix-blend-mode:multiply}
+  .card .cat{display:inline-block; font-weight:800; text-transform:uppercase; letter-spacing:2px; font-size:12px; background:var(--blue); color:var(--paper); padding:3px 7px; transform:rotate(-2deg)}
+  .card h2{font-family:"Archivo Black",sans-serif; font-weight:400; text-transform:uppercase; font-size:30px; line-height:.95; letter-spacing:-.02em; margin:12px 0 10px; max-width:13ch}
+  .card p.ex{margin:0 0 12px; font-size:16px; font-weight:600; max-width:36ch; color:var(--ink)}
+  .card .addr{display:flex; gap:6px; font-size:14px; font-weight:600; margin:0 0 10px}
+  .card .addr svg{flex:none; width:16px; height:16px; stroke:var(--pink); margin-top:2px}
+  .tags{display:flex; flex-wrap:wrap; gap:4px}
+  .tags span{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; color:var(--blue); border-bottom:3px solid var(--pink); padding:0 1px}
+  .go{display:inline-flex; gap:5px; align-items:center; margin-top:12px; font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:1px; text-decoration:none; color:var(--pink); mix-blend-mode:multiply}
+  .go svg{width:14px; height:14px}
+  .empty{padding:50px 0; font-family:"Archivo Black",sans-serif; font-size:28px; text-transform:uppercase}
+
+  .ask{position:fixed; right:14px; bottom:14px; z-index:90; width:96px; height:96px; border-radius:50%; border:none; cursor:pointer;
+    background:var(--pink); color:var(--blue); font:400 17px/1 "Archivo Black",sans-serif; text-transform:uppercase; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+    box-shadow:-5px 4px 0 var(--blue); transform:rotate(-8deg)}
+  .ask svg{width:24px; height:24px; stroke:var(--blue)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand mis" data-t="Patrick's List" href="#">Patrick's List</a>
+    <a class="about" href="#about">About</a>
+  </header>
+  <section class="poster">
+    <div class="blob a"></div><div class="blob b"></div><div class="blob c"></div>
+    <h1><span class="l mis" data-t="Patrick's">Patrick's</span><span class="l l2">List</span></h1>
+    <p>Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</p>
+  </section>
+  <section class="controls">
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="square"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="Search" aria-label="Search places">
+    </label>
+    <nav class="cats" id="cats" aria-label="Categories"></nav>
+  </section>
+  <main class="grid" id="grid"></main>
+</div>
+<button class="ask" type="button"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Ask Pat</button>
+
+<script src="./data.js"></script>
+<script>
+(function(){
+  const R = window.RECS || [];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const counts = {}; R.forEach(r => counts[r.category] = (counts[r.category]||0) + 1);
+  const order = ['drink','outdoors','food','entertainment','coffee','shopping'];
+  const cats = order.filter(c => counts[c]).concat(Object.keys(counts).filter(c => !order.includes(c)));
+  const shapes = [
+    'width:120px;height:120px;right:24px;bottom:-50px;border-radius:50%;background:radial-gradient(circle,#3d5588 1.5px,transparent 2px) 0 0/6px 6px',
+    'width:90px;height:90px;right:-20px;bottom:20px;background:#3d5588;opacity:.18;transform:rotate(30deg)',
+    'width:0;height:0;right:10px;bottom:0;border-left:70px solid transparent;border-right:70px solid transparent;border-bottom:110px solid #ff48b0;opacity:.45',
+    'width:160px;height:40px;right:-30px;bottom:30px;background:repeating-linear-gradient(90deg,#3d5588 0 4px,transparent 4px 10px);opacity:.5'
+  ];
+  let cat = 'all', q = '';
+  const catsEl = document.getElementById('cats'), grid = document.getElementById('grid');
+  function drawCats(){
+    const all = [['all','All',R.length]].concat(cats.map(c => [c, cap(c), counts[c]]));
+    catsEl.innerHTML = all.map(([k,l,n]) => `<button type="button" data-k="${k}" aria-pressed="${k===cat}">${l}<b>${n}</b></button>`).join('');
+  }
+  function match(r){
+    if (cat !== 'all' && r.category !== cat) return false;
+    if (!q) return true;
+    return [r.name, r.excerpt, r.address, r.category, ...(r.tags||[])].join(' ').toLowerCase().includes(q);
+  }
+  function draw(){
+    const list = R.filter(match);
+    grid.innerHTML = list.length ? list.map((r,i) => `
+      <article class="card">
+        <span class="num" aria-hidden="true">${String(R.indexOf(r)+1).padStart(2,'0')}</span>
+        <span class="shape" aria-hidden="true" style="${shapes[i % shapes.length]}"></span>
+        <span class="cat">${esc(r.category)}</span>
+        <h2>${esc(r.name)}</h2>
+        ${r.excerpt ? `<p class="ex">${esc(r.excerpt)}</p>` : ''}
+        ${r.address ? `<div class="addr"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span>${esc(r.address)}</span></div>` : ''}
+        <div class="tags">${(r.tags||[]).map(t => `<span>${esc(t)}</span>`).join('')}</div>
+        ${r.external_url ? `<a class="go" href="${esc(r.external_url)}" target="_blank" rel="noopener">Website<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>` : ''}
+      </article>`).join('') : '<p class="empty">No matches</p>';
+  }
+  catsEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.k; drawCats(); draw(); });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); draw(); });
+  drawCats(); draw();
+})();
+</script>
+</body>
+</html>

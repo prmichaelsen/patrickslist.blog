@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..800;1,9..144,300..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bone:#f1e8d8; --sand:#e6d6bb; --ink:#2b211a; --muted:#6f5f51;
+    --terra:#b4532f; --sage:#71815f; --rule:#cdbb9c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bone);color:var(--ink);font-family:"Instrument Sans",system-ui,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+  header.top{display:flex;justify-content:space-between;align-items:baseline;padding:22px 0 18px;border-bottom:1px solid var(--ink)}
+  .brand{font-family:Fraunces,serif;font-style:italic;font-weight:500;font-size:20px;text-decoration:none;letter-spacing:-.01em}
+  .about{font-size:13px;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;font-weight:600}
+  .about:hover{color:var(--terra)}
+  .hero{padding:56px 0 40px}
+  .hero h1{font-family:Fraunces,serif;font-weight:300;font-size:clamp(56px,17vw,148px);line-height:.92;letter-spacing:-.035em;margin:0;font-variation-settings:"opsz" 144}
+  .hero h1 em{font-style:italic;font-weight:400;color:var(--terra)}
+  .hero p{font-family:Fraunces,serif;font-size:clamp(19px,2.6vw,26px);line-height:1.35;font-weight:350;max-width:30ch;margin:28px 0 0;color:var(--ink)}
+  .hero .sun{display:block;width:64px;height:64px;margin-bottom:28px}
+  .controls{border-top:1px solid var(--ink);border-bottom:1px solid var(--rule);padding:18px 0 14px;display:grid;gap:16px}
+  .search{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--ink);padding-bottom:6px}
+  .search svg{flex:none;color:var(--muted)}
+  .search input{flex:1;border:0;background:transparent;font:inherit;font-size:18px;font-family:Fraunces,serif;font-style:italic;color:var(--ink);padding:6px 0;outline:none;min-width:0}
+  .search input::placeholder{color:var(--muted)}
+  .filters{display:flex;flex-wrap:wrap;gap:4px 20px}
+  .filters button{background:none;border:0;padding:4px 0;font:inherit;font-size:15px;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+  .filters button sup{font-size:10px;margin-left:2px;letter-spacing:.04em;color:var(--sage);font-weight:600}
+  .filters button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--terra)}
+  .filters button:hover{color:var(--ink)}
+  .list{list-style:none;margin:0;padding:0 0 120px;display:grid;grid-template-columns:1fr;column-gap:64px}
+  .entry{display:grid;grid-template-columns:62px 1fr;gap:0 14px;padding:30px 0 28px;border-bottom:1px solid var(--rule)}
+  .num{font-family:Fraunces,serif;font-weight:300;font-size:46px;line-height:.9;color:var(--terra);font-variation-settings:"opsz" 144;letter-spacing:-.03em}
+  .kicker{font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:600;color:var(--sage);margin:2px 0 6px}
+  .entry h2{font-family:Fraunces,serif;font-weight:500;font-size:27px;line-height:1.1;letter-spacing:-.015em;margin:0 0 10px}
+  .entry h2 a{text-decoration:none;background-image:linear-gradient(var(--terra),var(--terra));background-size:0 1px;background-repeat:no-repeat;background-position:0 100%;transition:background-size .25s}
+  .entry h2 a:hover{background-size:100% 1px}
+  .entry p{margin:0 0 12px;font-size:16px;color:#3d3129}
+  .meta{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+  .addr{display:flex;gap:6px;align-items:flex-start}
+  .addr svg{flex:none;margin-top:2px;color:var(--terra)}
+  .tags{font-family:Fraunces,serif;font-style:italic;font-size:14px;color:var(--sage)}
+  .empty{padding:48px 0;font-family:Fraunces,serif;font-style:italic;font-size:22px;color:var(--muted)}
+  .ask{position:fixed;right:18px;bottom:18px;display:flex;align-items:center;gap:10px;background:var(--terra);color:var(--bone);border:0;padding:14px 20px 14px 16px;font:inherit;font-family:Fraunces,serif;font-style:italic;font-size:18px;cursor:pointer;box-shadow:0 10px 28px -12px rgba(60,30,10,.55)}
+  .ask:hover{background:#9c4526}
+  @media (min-width:760px){
+    .wrap{padding:0 40px}
+    .hero{padding:90px 0 64px;display:grid;grid-template-columns:1.6fr 1fr;align-items:end;gap:40px}
+    .hero p{margin:0 0 10px}
+    .controls{grid-template-columns:minmax(220px,320px) 1fr;align-items:center;gap:32px}
+    .list{grid-template-columns:1fr 1fr}
+    .entry{grid-template-columns:78px 1fr}
+    .num{font-size:58px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">Patrick's List</a>
+    <a class="about" href="/about">About</a>
+  </header>
+
+  <section class="hero">
+    <div>
+      <svg class="sun" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="22" fill="#b4532f"/><rect x="6" y="36" width="52" height="3" fill="#f1e8d8"/><rect x="6" y="43" width="52" height="4" fill="#f1e8d8"/><rect x="6" y="51" width="52" height="6" fill="#f1e8d8"/></svg>
+      <h1>Patrick's <em>List</em></h1>
+    </div>
+    <p>Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</p>
+  </section>
+
+  <section class="controls">
+    <label class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="Search places" aria-label="Search places" autocomplete="off">
+    </label>
+    <nav class="filters" id="filters" aria-label="Categories"></nav>
+  </section>
+
+  <ol class="list" id="list"></ol>
+</div>
+
+<button class="ask" type="button" aria-label="Ask Pat">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+  Ask Pat
+</button>
+
+<script src="./data.js"></script>
+<script>
+(function(){
+  const R = window.RECS || [];
+  const ORDER = ["drink","outdoors","food","entertainment","coffee","shopping"];
+  const counts = {}; R.forEach(r => counts[r.category] = (counts[r.category] || 0) + 1);
+  const cats = Object.keys(counts).sort((a,b) => counts[b]-counts[a] || ORDER.indexOf(a)-ORDER.indexOf(b));
+  const label = c => c.charAt(0).toUpperCase() + c.slice(1);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const pin = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>';
+  let active = "all", q = "";
+  const $f = document.getElementById("filters"), $l = document.getElementById("list"), $q = document.getElementById("q");
+
+  function filters(){
+    const all = [["all","All",R.length]].concat(cats.map(c => [c,label(c),counts[c]]));
+    $f.innerHTML = all.map(([k,n,c]) => `<button type="button" data-k="${k}" aria-pressed="${k===active}">${n}<sup>${c}</sup></button>`).join("");
+  }
+  function match(r){
+    if (active !== "all" && r.category !== active) return false;
+    if (!q) return true;
+    return [r.name, r.excerpt, r.address, r.category, (r.tags||[]).join(" ")].join(" ").toLowerCase().includes(q);
+  }
+  function card(r, i){
+    const n = String(i+1).padStart(2,"0");
+    const name = r.external_url ? `<a href="${esc(r.external_url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name);
+    return `<li class="entry"><div class="num">${n}</div><div>
+      <div class="kicker">${esc(label(r.category))}</div>
+      <h2>${name}</h2>
+      <p>${esc(r.excerpt)}</p>
+      <div class="meta">
+        ${r.address ? `<span class="addr">${pin}<span>${esc(r.address)}</span></span>` : ""}
+        ${(r.tags||[]).length ? `<span class="tags">${r.tags.map(esc).join(", ")}</span>` : ""}
+      </div></div></li>`;
+  }
+  function render(){
+    const items = R.map((r,i) => [r,i]).filter(([r]) => match(r));
+    $l.innerHTML = items.length ? items.map(([r,i]) => card(r,i)).join("") : '<li class="empty">No places match.</li>';
+  }
+  $f.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; active = b.dataset.k; filters(); render(); });
+  $q.addEventListener("input", () => { q = $q.value.trim().toLowerCase(); render(); });
+  filters(); render();
+})();
+</script>
+</body>
+</html>

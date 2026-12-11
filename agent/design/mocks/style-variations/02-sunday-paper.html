@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Noto+Serif+Display:ital,wdth,wght@0,62.5..100,100..900;1,62.5..100,100..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+  :root{--paper:#f3f0e6;--ink:#141311;--gray:#55524b;--hair:#b9b4a6}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--paper);color:var(--ink);font-family:"Source Serif 4",Georgia,serif;font-size:16px;line-height:1.45;
+    background-image:radial-gradient(rgba(0,0,0,.035) 1px,transparent 1px);background-size:3px 3px}
+  a{color:inherit}
+  .page{max-width:1240px;margin:0 auto;padding:0 16px 110px}
+  .ears{display:flex;justify-content:space-between;align-items:center;padding:12px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+  .ears a{text-decoration:none;font-weight:600;border:1px solid var(--ink);padding:4px 10px}
+  .ears a:hover{background:var(--ink);color:var(--paper)}
+  .masthead{text-align:center;border-bottom:1px solid var(--ink);padding:4px 0 8px}
+  .masthead h1{font-family:UnifrakturMaguntia,serif;font-weight:400;font-size:clamp(46px,13.5vw,118px);line-height:1;margin:0;letter-spacing:.005em}
+  .dateline{display:flex;justify-content:space-between;gap:10px;border-top:3px double var(--ink);border-bottom:1px solid var(--ink);margin-top:2px;padding:6px 2px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+  .dateline span:nth-child(2){display:none}
+  .deck{font-family:"Noto Serif Display",serif;font-style:italic;font-size:19px;text-align:center;padding:14px 4px 12px;border-bottom:1px solid var(--ink);margin:0}
+  .sections{display:flex;flex-wrap:wrap;justify-content:center;border-bottom:3px solid var(--ink)}
+  .sections button{background:none;border:0;border-right:1px solid var(--hair);padding:10px 12px 9px;font-family:"Noto Serif Display",serif;font-stretch:70%;font-weight:700;font-size:16px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink);cursor:pointer}
+  .sections button:last-child{border-right:0}
+  .sections button .c{font-family:"Source Serif 4",serif;font-weight:400;font-size:12px;color:var(--gray);margin-left:5px;letter-spacing:0}
+  .sections button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+  .sections button[aria-pressed="true"] .c{color:#cfcabd}
+  .search{display:flex;align-items:center;gap:8px;margin:14px 0 4px;border:1px solid var(--ink);padding:0 10px;background:#fbf9f3}
+  .search input{flex:1;min-width:0;border:0;background:transparent;font-family:"Source Serif 4",serif;font-size:17px;padding:10px 0;color:var(--ink);outline:none}
+  .search .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;border-right:1px solid var(--hair);padding-right:10px}
+  .news{column-count:1;column-gap:28px;column-rule:1px solid var(--hair);margin-top:14px}
+  .item{break-inside:avoid;padding:14px 0 16px;border-bottom:1px solid var(--hair)}
+  .item .kick{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--gray)}
+  .item h2{font-family:"Noto Serif Display",serif;font-stretch:62.5%;font-weight:800;font-size:31px;line-height:1.02;margin:4px 0 6px;letter-spacing:-.005em}
+  .item h2 a{text-decoration:none}
+  .item h2 a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+  .item .by{font-size:13px;font-style:italic;color:var(--gray);margin:0 0 8px}
+  .item p{margin:0;font-size:16px;text-align:justify;hyphens:auto}
+  .item p::first-letter{font-weight:600}
+  .item .tags{margin-top:8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gray)}
+  .item.lead h2{font-size:46px;font-weight:900}
+  .item.lead p{font-size:18px}
+  .item.lead p::first-letter{float:left;font-family:"Noto Serif Display",serif;font-weight:800;font-size:58px;line-height:.82;padding:4px 6px 0 0}
+  .empty{font-style:italic;padding:30px 0;column-span:all}
+  .ask{position:fixed;right:14px;bottom:14px;display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--paper);border:0;outline:1px solid var(--ink);outline-offset:3px;padding:12px 16px;font-family:"Noto Serif Display",serif;font-stretch:70%;font-weight:700;font-size:17px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+  @media (min-width:700px){
+    .page{padding:0 32px 110px}
+    .dateline span:nth-child(2){display:inline}
+    .news{column-count:2}
+    .search{max-width:420px;margin:14px auto 4px}
+  }
+  @media (min-width:1040px){
+    .news{column-count:3}
+    .item.lead{column-span:all;display:grid;grid-template-columns:1.3fr 1fr;gap:28px;align-items:end;border-bottom:3px double var(--ink)}
+    .item.lead h2{font-size:68px}
+  }
+  @media (min-width:1240px){ .news{column-count:4} }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="ears">
+    <span>Tempe, AZ</span>
+    <a href="/about">About</a>
+  </div>
+  <header class="masthead">
+    <h1>Patrick's List</h1>
+  </header>
+  <div class="dateline">
+    <span id="date"></span>
+    <span>Priest &amp; University</span>
+    <span id="count"></span>
+  </div>
+  <p class="deck">Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</p>
+  <nav class="sections" id="filters" aria-label="Categories"></nav>
+  <label class="search">
+    <span class="lbl">Search</span>
+    <input id="q" type="search" placeholder="Name, street, tag" aria-label="Search places" autocomplete="off">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+  </label>
+  <main class="news" id="list"></main>
+</div>
+
+<button class="ask" type="button" aria-label="Ask Pat">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+  Ask Pat
+</button>
+
+<script src="./data.js"></script>
+<script>
+(function(){
+  const R = window.RECS || [];
+  const ORDER = ["drink","outdoors","food","entertainment","coffee","shopping"];
+  const counts = {}; R.forEach(r => counts[r.category] = (counts[r.category] || 0) + 1);
+  const cats = Object.keys(counts).sort((a,b) => counts[b]-counts[a] || ORDER.indexOf(a)-ORDER.indexOf(b));
+  const label = c => c.charAt(0).toUpperCase() + c.slice(1);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  let active = "all", q = "";
+  const $f = document.getElementById("filters"), $l = document.getElementById("list"), $q = document.getElementById("q");
+  document.getElementById("date").textContent = new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"});
+  document.getElementById("count").textContent = R.length + " places";
+
+  function filters(){
+    const all = [["all","All",R.length]].concat(cats.map(c => [c,label(c),counts[c]]));
+    $f.innerHTML = all.map(([k,n,c]) => `<button type="button" data-k="${k}" aria-pressed="${k===active}">${n}<span class="c">${c}</span></button>`).join("");
+  }
+  function match(r){
+    if (active !== "all" && r.category !== active) return false;
+    if (!q) return true;
+    return [r.name, r.excerpt, r.address, r.category, (r.tags||[]).join(" ")].join(" ").toLowerCase().includes(q);
+  }
+  function card(r, lead){
+    const name = r.external_url ? `<a href="${esc(r.external_url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name);
+    const head = `<div><div class="kick">${esc(label(r.category))}</div><h2>${name}</h2>${r.address ? `<div class="by">${esc(r.address)}</div>` : ""}</div>`;
+    const body = `<div><p>${esc(r.excerpt)}</p>${(r.tags||[]).length ? `<div class="tags">${r.tags.map(esc).join(" / ")}</div>` : ""}</div>`;
+    return `<article class="item${lead ? " lead" : ""}">${head}${body}</article>`;
+  }
+  function render(){
+    const items = R.filter(match);
+    $l.innerHTML = items.length ? items.map((r,i) => card(r, i===0)).join("") : '<p class="empty">No places match.</p>';
+  }
+  $f.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; active = b.dataset.k; filters(); render(); });
+  $q.addEventListener("input", () => { q = $q.value.trim().toLowerCase(); render(); });
+  filters(); render();
+})();
+</script>
+</body>
+</html>

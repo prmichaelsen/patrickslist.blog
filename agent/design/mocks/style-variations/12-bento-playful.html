@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#fff7ec; --ink:#1d1a2b;
+    --tangerine:#ff7a2f; --lime:#b9e84a; --lilac:#c9b2ff; --sky:#7fd0ff; --butter:#ffd84a; --bubble:#ff9ec7;
+    --tangerine-d:#c94a07; --lime-d:#4f7a00; --lilac-d:#5a33c9; --sky-d:#0f6fa8; --butter-d:#8a6a00; --bubble-d:#b0236a;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:'Rubik', system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:inherit; text-decoration:none; }
+  .wrap { max-width:1180px; margin:0 auto; padding:14px 14px 120px; }
+  header.top { display:flex; justify-content:space-between; align-items:center; padding:4px 2px 14px; }
+  .logo { display:flex; align-items:center; gap:10px; font-family:'Fredoka', sans-serif; font-weight:700; font-size:26px; letter-spacing:-0.01em; }
+  .logo svg { width:40px; height:40px; }
+  .about { font-family:'Fredoka', sans-serif; font-weight:600; font-size:17px; background:var(--ink); color:var(--bg); padding:9px 16px; border-radius:14px; }
+  .about:hover { background:var(--tangerine); color:var(--ink); }
+
+  .bento-top { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+  .hero { grid-column:1 / -1; background:var(--butter); border-radius:28px; padding:22px 20px 24px; position:relative; overflow:hidden; min-height:200px; display:flex; align-items:flex-end; }
+  .hero p { font-family:'Fredoka', sans-serif; font-weight:600; font-size:28px; line-height:1.08; position:relative; z-index:1; max-width:15ch; }
+  .hero svg.blob { position:absolute; right:-40px; top:-46px; width:220px; height:220px; }
+  .hero svg.blob2 { position:absolute; right:60px; top:70px; width:90px; height:90px; }
+  .searchtile { grid-column:1 / -1; background:#fff; border:3px solid var(--ink); border-radius:22px; display:flex; align-items:center; gap:10px; padding:4px 16px; }
+  .searchtile svg { width:22px; height:22px; flex:none; }
+  .searchtile input { font:500 17px 'Rubik', sans-serif; border:0; outline:0; background:transparent; width:100%; padding:12px 0; color:var(--ink); }
+  .searchtile:focus-within { box-shadow:4px 4px 0 var(--ink); }
+
+  .cats { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:18px; }
+  .cats button { all:unset; cursor:pointer; border-radius:18px; padding:10px 10px 9px; display:flex; flex-direction:column; justify-content:space-between; min-height:66px; font-family:'Fredoka', sans-serif; font-weight:600; font-size:15px; border:3px solid transparent; transition:transform .12s; }
+  .cats button .n { font-size:24px; font-weight:700; line-height:1; }
+  .cats button:hover { transform:translateY(-2px); }
+  .cats button[aria-pressed="true"] { border-color:var(--ink); box-shadow:3px 3px 0 var(--ink); }
+  .cats button:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+  .cats button.all { background:var(--ink); color:var(--bg); grid-column:span 2; }
+  .cats button.all[aria-pressed="true"] { border-color:var(--tangerine); box-shadow:3px 3px 0 var(--tangerine); }
+  .cats button.wide { grid-column:span 2; }
+  .cats button:last-child { grid-column:1 / -1; flex-direction:row; align-items:center; min-height:50px; padding:8px 14px; }
+
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; grid-auto-flow:dense; }
+  .tile { border-radius:24px; padding:16px 14px 14px; position:relative; overflow:hidden; display:flex; flex-direction:column; min-height:170px; }
+  .tile.wide { grid-column:span 2; min-height:150px; }
+  .tile.feature { grid-column:span 2; min-height:280px; padding:20px 18px 18px; }
+  .tile .kind { display:inline-flex; align-self:flex-start; align-items:center; gap:6px; font-family:'Fredoka', sans-serif; font-weight:600; font-size:13px; background:rgba(255,255,255,.65); padding:4px 10px 4px 6px; border-radius:10px; position:relative; z-index:1; }
+  .tile .kind svg { width:16px; height:16px; }
+  .tile .must { display:inline-flex; align-items:center; gap:6px; font-family:'Fredoka', sans-serif; font-weight:700; font-size:14px; background:var(--ink); color:#fff; padding:5px 11px 5px 8px; border-radius:10px; position:relative; z-index:1; margin-left:6px; }
+  .tile .must svg { width:16px; height:16px; }
+  .tile h3 { font-family:'Fredoka', sans-serif; font-weight:700; font-size:21px; line-height:1.05; margin-top:auto; padding-top:18px; position:relative; z-index:1; letter-spacing:-0.005em; }
+  .tile.feature h3 { font-size:38px; max-width:12ch; }
+  .tile.wide h3 { font-size:25px; }
+  .tile p { font-size:14px; line-height:1.35; margin-top:6px; position:relative; z-index:1; }
+  .tile.feature p { font-size:17px; max-width:30ch; }
+  .tile .addr { font-size:12.5px; margin-top:8px; opacity:.8; position:relative; z-index:1; display:flex; gap:4px; align-items:flex-start; line-height:1.3; }
+  .tile .addr svg { width:13px; height:13px; flex:none; margin-top:1px; }
+  .tile .tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:10px; position:relative; z-index:1; }
+  .tile .tags span { font-size:12px; font-weight:500; background:rgba(29,26,43,.1); padding:2px 7px; border-radius:7px; }
+  .tile .go { position:absolute; right:12px; bottom:12px; width:36px; height:36px; border-radius:12px; background:var(--ink); color:#fff; display:grid; place-items:center; z-index:2; }
+  .tile .go svg { width:18px; height:18px; }
+  .tile.has-go .tags, .tile.has-go .addr { padding-right:42px; }
+  .tile.std .go { top:12px; bottom:auto; width:32px; height:32px; border-radius:10px; }
+  .tile.std.has-go .tags, .tile.std.has-go .addr { padding-right:0; }
+  .tile.std .kind { max-width:calc(100% - 38px); }
+  .tile svg.blob { position:absolute; z-index:0; pointer-events:none; }
+  .tile.feature svg.blob { width:240px; height:240px; right:-60px; top:-50px; }
+  .tile.std svg.blob, .tile.wide svg.blob { width:120px; height:120px; right:-34px; top:-38px; }
+  .t-drink { background:var(--lilac); } .t-outdoors { background:var(--lime); } .t-food { background:var(--tangerine); }
+  .t-entertainment { background:var(--sky); } .t-coffee { background:var(--butter); } .t-shopping { background:var(--bubble); }
+  .empty { grid-column:1 / -1; background:#fff; border:3px dashed var(--ink); border-radius:24px; padding:30px; font-family:'Fredoka', sans-serif; font-weight:600; font-size:20px; text-align:center; }
+
+  .ask { position:fixed; right:14px; bottom:14px; z-index:10; display:flex; align-items:center; gap:8px; border:3px solid var(--ink); background:var(--tangerine); color:var(--ink); font:700 17px 'Fredoka', sans-serif; padding:12px 18px 12px 14px; border-radius:20px; box-shadow:4px 4px 0 var(--ink); cursor:pointer; }
+  .ask svg { width:22px; height:22px; }
+  .ask:hover { transform:translate(-1px,-1px); box-shadow:5px 5px 0 var(--ink); }
+
+  @media (min-width: 760px) {
+    .wrap { padding:22px 28px 120px; }
+    .bento-top { grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:14px; }
+    .hero { grid-column:span 3; min-height:250px; padding:32px; }
+    .hero p { font-size:44px; }
+    .hero svg.blob { width:320px; height:320px; right:-60px; top:-80px; }
+    .hero svg.blob2 { right:200px; top:30px; width:120px; height:120px; }
+    .searchtile { grid-column:span 1; flex-direction:column; align-items:flex-start; justify-content:flex-end; padding:18px; }
+    .cats { grid-template-columns:repeat(8, 1fr); gap:12px; margin-bottom:24px; }
+    .cats button.wide { grid-column:span 1; }
+    .cats button:last-child { grid-column:auto; flex-direction:column; align-items:stretch; min-height:66px; padding:10px 10px 9px; }
+    .grid { grid-template-columns:repeat(4, 1fr); gap:14px; }
+    .tile { min-height:210px; }
+    .tile.feature { grid-row:span 2; min-height:0; }
+    .tile.feature h3 { font-size:46px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="#">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2c8 0 16 5 17 14s-4 20-15 21S3 32 3 21 12 2 20 2z" fill="#ff7a2f"/><circle cx="14.5" cy="17" r="2.6" fill="#1d1a2b"/><circle cx="25.5" cy="17" r="2.6" fill="#1d1a2b"/><path d="M13 25c4 4 10 4 14 0" stroke="#1d1a2b" stroke-width="2.8" fill="none" stroke-linecap="round"/></svg>
+      Patrick's List
+    </a>
+    <a class="about" href="#about">About</a>
+  </header>
+
+  <section class="bento-top">
+    <div class="hero">
+      <svg class="blob" viewBox="0 0 200 200" aria-hidden="true"><path fill="#ff7a2f" d="M46.2,-61.6C58.9,-51.1,67.4,-35.8,72.1,-19.1C76.8,-2.4,77.7,15.7,70.5,30C63.3,44.3,48,54.8,31.6,62.5C15.2,70.2,-2.3,75.1,-19.9,72.2C-37.5,69.3,-55.2,58.6,-65.8,43C-76.4,27.4,-79.9,6.9,-75.4,-11.3C-70.9,-29.5,-58.4,-45.4,-43.4,-55.6C-28.4,-65.8,-11.2,-70.3,3.6,-75.1C18.4,-79.9,33.5,-72.1,46.2,-61.6Z" transform="translate(100 100)"/></svg>
+      <svg class="blob2" viewBox="0 0 200 200" aria-hidden="true"><path fill="#c9b2ff" d="M39.5,-52.3C51.4,-45.3,61.5,-33.9,66.3,-20.2C71.1,-6.5,70.6,9.5,64.1,22.4C57.6,35.3,45.1,45.1,31.4,53.6C17.7,62.1,2.8,69.3,-13.1,68.9C-29,68.5,-45.9,60.5,-56.6,47.6C-67.3,34.7,-71.8,16.9,-70.5,0.1C-69.2,-16.7,-62.1,-32.5,-50.4,-39.7C-38.7,-46.9,-22.4,-45.5,-7.5,-46.2C7.4,-46.9,27.6,-59.3,39.5,-52.3Z" transform="translate(100 100)"/></svg>
+      <p>Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</p>
+    </div>
+    <label class="searchtile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="Search places" autocomplete="off" aria-label="Search places">
+    </label>
+  </section>
+
+  <nav class="cats" id="filters" aria-label="Categories"></nav>
+  <main class="grid" id="places"></main>
+</div>
+<button class="ask" type="button" aria-label="Ask Pat">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+  Ask Pat
+</button>
+<script src="./data.js"></script>
+<script>
+(function(){
+  const RECS = window.RECS || [];
+  const ORDER = ['drink','outdoors','food','entertainment','coffee','shopping'];
+  const LABEL = { drink:'Drink', outdoors:'Outdoors', food:'Food', entertainment:'Entertainment', coffee:'Coffee', shopping:'Shopping' };
+  const COLOR = { drink:'var(--lilac)', outdoors:'var(--lime)', food:'var(--tangerine)', entertainment:'var(--sky)', coffee:'var(--butter)', shopping:'var(--bubble)' };
+  const DEEP = { drink:'#a88cf0', outdoors:'#93c92a', food:'#ffa36b', entertainment:'#4fb8f0', coffee:'#ffc21a', shopping:'#ff77b0' };
+  /* Lucide-derived icon paths */
+  const ICON = {
+    drink: '<path d="M17 11h1a3 3 0 0 1 0 6h-1"/><path d="M9 12v6"/><path d="M13 12v6"/><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z"/><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/>',
+    outdoors: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
+    food: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    entertainment: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+    coffee: '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+    shopping: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>'
+  };
+  const svg = (p, sw) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw||2.2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const BLOBS = [
+    'M44.7,-57.9C56.5,-47.1,63.4,-31.4,67.2,-14.8C71,1.8,71.7,19.3,64.2,32.6C56.7,45.9,41,55,24.5,61.2C8,67.4,-9.3,70.7,-25.6,66.1C-41.9,61.5,-57.2,49,-65.3,32.9C-73.4,16.8,-74.3,-2.9,-68.2,-19.6C-62.1,-36.3,-49,-50,-34.2,-60C-19.4,-70,-2.9,-76.3,12.4,-73.7C27.7,-71.1,32.9,-68.7,44.7,-57.9Z',
+    'M38.1,-49.2C50.8,-42.2,63.1,-32.1,68.1,-18.6C73.1,-5.1,70.8,11.8,62.9,24.6C55,37.4,41.5,46.1,27.5,53.9C13.5,61.7,-1,68.6,-16.6,67.5C-32.2,66.4,-48.9,57.3,-58.4,43.6C-67.9,29.9,-70.2,11.6,-66.6,-4.6C-63,-20.8,-53.5,-34.9,-41.2,-42.2C-28.9,-49.5,-14.4,-50,-0.2,-49.7C14,-49.4,25.4,-56.2,38.1,-49.2Z',
+    'M51.9,-63.1C65.4,-52.3,73.2,-34.8,75.5,-17.1C77.8,0.6,74.6,18.5,65.6,32.4C56.6,46.3,41.8,56.2,25.7,62.9C9.6,69.6,-7.8,73.1,-23.6,68.6C-39.4,64.1,-53.6,51.6,-63.1,36.2C-72.6,20.8,-77.4,2.5,-73.4,-13.6C-69.4,-29.7,-56.6,-43.6,-42.2,-54.2C-27.8,-64.8,-13.9,-72.1,2.4,-75C18.7,-77.9,38.4,-73.9,51.9,-63.1Z'
+  ];
+  const blob = (c, i) => `<svg class="blob" viewBox="0 0 200 200" aria-hidden="true"><path fill="${DEEP[c]||'#fff'}" d="${BLOBS[i % BLOBS.length]}" transform="translate(100 100)"/><circle cx="${60 + (i*17)%60}" cy="${120 + (i*11)%40}" r="${10 + (i*7)%10}" fill="rgba(255,255,255,.55)"/></svg>`;
+  const pinIcon = '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>';
+  const sparkIcon = '<path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z"/>';
+  const arrowIcon = '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>';
+
+  const counts = {};
+  RECS.forEach(r => counts[r.category] = (counts[r.category]||0) + 1);
+  const cats = Object.keys(counts).sort((a,b) => counts[b]-counts[a] || ORDER.indexOf(a)-ORDER.indexOf(b));
+  const label = c => LABEL[c] || (c.charAt(0).toUpperCase()+c.slice(1));
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  let cat = 'all', q = '';
+
+  const fEl = document.getElementById('filters');
+  fEl.innerHTML = `<button type="button" class="all" data-cat="all" aria-pressed="true"><span>All</span><span class="n">${RECS.length}</span></button>` +
+    cats.map(c => `<button type="button" data-cat="${c}" class="${c==='entertainment'?'wide':''}" aria-pressed="false" style="background:${COLOR[c]||'#eee'}"><span>${esc(label(c))}</span><span class="n">${counts[c]}</span></button>`).join('');
+  fEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    cat = b.dataset.cat;
+    fEl.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x===b)));
+    render();
+  });
+  document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); render(); });
+
+  function match(r){
+    if (cat !== 'all' && r.category !== cat) return false;
+    if (!q) return true;
+    return [r.name, r.excerpt, r.address, r.category, (r.tags||[]).join(' ')].join(' ').toLowerCase().includes(q);
+  }
+  function size(r, i){
+    if ((r.tags||[]).includes('must-try')) return 'feature';
+    if (r.excerpt && r.excerpt.length > 60) return 'wide';
+    return 'std';
+  }
+  function render(){
+    const el = document.getElementById('places');
+    const list = RECS.filter(match);
+    if (!list.length) { el.innerHTML = '<div class="empty">No places match.</div>'; return; }
+    el.innerHTML = list.map((r, i) => {
+      const s = size(r, i);
+      const must = (r.tags||[]).includes('must-try');
+      const showTags = true;
+      return `<article class="tile ${s} t-${esc(r.category)} ${r.external_url?'has-go':''}" data-place>
+        ${blob(r.category, i)}
+        <div><span class="kind">${svg(ICON[r.category]||'', 2.2)}${esc(label(r.category))}</span>${must ? `<span class="must">${svg(sparkIcon, 2.2)}must-try</span>` : ''}</div>
+        <h3>${esc(r.name)}</h3>
+        ${r.excerpt ? `<p>${esc(r.excerpt)}</p>` : ''}
+        ${r.address ? `<div class="addr">${svg(pinIcon, 2.4)}<span>${esc(r.address)}</span></div>` : ''}
+        ${showTags ? `<div class="tags">${(r.tags||[]).filter(t => t !== 'must-try').map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+        ${r.external_url ? `<a class="go" href="${esc(r.external_url)}" target="_blank" rel="noopener" aria-label="Visit ${esc(r.name)}">${svg(arrowIcon, 2.6)}</a>` : ''}
+      </article>`;
+    }).join('');
+  }
+  render();
+})();
+</script>
+</body>
+</html>

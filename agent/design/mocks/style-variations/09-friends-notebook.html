@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Kalam:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root{--line:32px;--rule:#a9c4e4;--margin:#e48a8a;--pen:#1f3b7a;--pencil:#5e5a55;--paper:#fdfcf6}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:"Kalam",cursive;color:var(--pen);min-height:100vh;
+    background:#7d6a55;
+    background-image:
+      linear-gradient(135deg, rgba(255,255,255,.04) 25%, transparent 25% 50%, rgba(255,255,255,.04) 50% 75%, transparent 75%);
+    background-size:8px 8px;
+    padding:14px 10px 120px;
+  }
+  a{color:inherit}
+  .page{
+    position:relative;max-width:1180px;margin:0 auto;background-color:var(--paper);
+    background-image:
+      linear-gradient(90deg, transparent 46px, var(--margin) 46px 48px, transparent 48px),
+      repeating-linear-gradient(180deg, transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line));
+    background-position:0 0, 0 8px;
+    padding:48px 16px 40px 58px;
+    box-shadow:0 2px 0 #e9e4d4,0 4px 0 #dcd5c1,0 6px 0 #cfc7b0,0 14px 28px rgba(0,0,0,.35);
+    border-radius:2px 2px 6px 6px;
+    line-height:var(--line);
+  }
+  .rings{position:absolute;left:0;right:0;top:-10px;display:flex;justify-content:space-evenly;pointer-events:none}
+  .rings span{width:14px;height:30px;border-radius:7px;background:linear-gradient(90deg,#8d8d8d,#e8e8e8 45%,#7a7a7a);box-shadow:0 2px 2px rgba(0,0,0,.3)}
+  .rings span::after{content:"";display:block;width:12px;height:12px;border-radius:50%;background:#7d6a55;margin:26px auto 0;box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
+
+  .about{position:absolute;right:16px;top:12px;font-family:"Caveat",cursive;font-weight:700;font-size:24px;text-decoration:none;line-height:1;padding:6px 12px;}
+  .about svg{position:absolute;inset:-2px -6px;width:calc(100% + 12px);height:calc(100% + 4px);pointer-events:none;color:#d2453a}
+
+  header{margin:0 0 var(--line)}
+  h1{margin:0;font-family:"Caveat",cursive;font-weight:700;font-size:58px;line-height:calc(var(--line)*2);color:#1a2f62;position:relative;display:inline-block}
+  h1 svg{position:absolute;left:-4px;bottom:2px;width:calc(100% + 10px);height:16px;color:#d2453a}
+  .intro{margin:0;font-size:19px;max-width:560px}
+
+  .doodle{position:absolute;left:4px;color:var(--pen);opacity:.85;pointer-events:none}
+
+  .search{display:flex;align-items:center;gap:8px;max-width:520px;margin:var(--line) 0 0;height:var(--line);border-bottom:2px solid var(--pen)}
+  .search svg{flex:none}
+  .search input{flex:1;min-width:0;border:0;outline:none;background:transparent;font:400 19px "Kalam",cursive;color:var(--pen);padding:0;height:30px}
+  .search input::placeholder{color:#8792ad}
+
+  .notes{display:flex;flex-wrap:wrap;gap:12px 12px;margin:calc(var(--line)*1) 0 var(--line);padding-top:4px}
+  .notes button{
+    position:relative;border:0;cursor:pointer;font-family:"Caveat",cursive;font-weight:700;font-size:21px;line-height:1.05;color:#2b2a26;
+    min-width:84px;min-height:62px;padding:8px 12px 6px 9px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;
+    background:var(--c);box-shadow:1px 3px 5px rgba(0,0,0,.22);transform:rotate(var(--r));transition:transform .15s;
+    clip-path:polygon(0 0,100% 0,100% 88%,90% 100%,0 100%);
+  }
+  .notes button small{font-family:"Kalam",cursive;font-weight:400;font-size:15px}
+  .notes button[aria-pressed="true"]{transform:rotate(0deg) translateY(-4px) scale(1.06);box-shadow:2px 6px 10px rgba(0,0,0,.28)}
+  .notes button[aria-pressed="true"]::before{ /* tape */
+    content:"";position:absolute;left:50%;top:-4px;width:44px;height:14px;margin-left:-22px;background:rgba(255,255,255,.6);border:1px solid rgba(0,0,0,.06);
+  }
+  .notes button[aria-pressed="true"] .ck{display:block}
+  .ck{display:none;position:absolute;right:6px;top:6px;color:#c43b31}
+
+  .list{display:grid;grid-template-columns:1fr;column-gap:56px}
+  @media (min-width:860px){
+    .page{padding-left:70px;padding-right:36px}
+    .page{background-image:
+      linear-gradient(90deg, transparent 58px, var(--margin) 58px 60px, transparent 60px),
+      repeating-linear-gradient(180deg, transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line));}
+    .list{grid-template-columns:1fr 1fr}
+  }
+  .item{position:relative;margin:0 0 var(--line)}
+  .num{position:absolute;left:-40px;top:0;width:30px;text-align:right;font-family:"Caveat",cursive;font-weight:700;font-size:22px;color:#b9473c}
+  @media (min-width:860px){.num{left:-52px}}
+  .item h2{margin:0;font-family:"Caveat",cursive;font-weight:700;font-size:32px;line-height:var(--line);color:#14275a}
+  .hl{
+    padding:0 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone;
+    background:linear-gradient(100deg, transparent 0 1%, var(--hl) 2% 97%, transparent 99%);
+    background-size:100% 62%;background-repeat:no-repeat;background-position:0 78%;
+  }
+  .item p{margin:0;font-size:17px;font-weight:400}
+  .addr{font-family:"Kalam",cursive;font-weight:300;font-size:16px;color:var(--pencil);display:flex;gap:6px;align-items:center}
+  .addr svg{flex:none}
+  .tags{display:flex;flex-wrap:wrap;gap:0 14px;font-size:16px;color:#2e5e3a}
+  .tags span{position:relative;padding:0 6px;line-height:26px;margin:3px 0}
+  .tags span::after{
+    content:"";position:absolute;inset:-1px -3px;border:1.6px solid #3c7a4d;
+    border-radius:52% 46% 55% 44% / 60% 44% 56% 42%;transform:rotate(-3deg);
+  }
+  .tags span:nth-child(2n)::after{border-radius:44% 56% 46% 54% / 48% 60% 40% 52%;transform:rotate(2deg)}
+  .ext{display:inline-flex;align-items:center;gap:5px;font-family:"Caveat",cursive;font-weight:700;font-size:21px;color:#c43b31;text-decoration:underline;text-decoration-style:wavy;text-underline-offset:4px}
+  .empty{font-family:"Caveat",cursive;font-size:28px}
+
+  .ask{
+    position:fixed;right:14px;bottom:16px;z-index:5;display:flex;align-items:center;gap:8px;text-decoration:none;
+    font-family:"Caveat",cursive;font-weight:700;font-size:27px;line-height:1;color:#2b2a26;background:#ffe45c;padding:12px 18px 12px 14px;
+    transform:rotate(-3deg);box-shadow:2px 5px 10px rgba(0,0,0,.35);
+    clip-path:polygon(0 0,100% 0,100% 80%,93% 100%,0 100%);
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="rings" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <a class="about" href="#about">About
+    <svg viewBox="0 0 100 40" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 22C6 9 40 3 70 5s30 18 18 27S20 40 8 26 20 6 52 6" stroke-linecap="round"/></svg>
+  </a>
+  <header>
+    <h1>Patrick's List
+      <svg viewBox="0 0 300 16" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M2 10c40-6 80-7 120-3s100 4 176-4"/><path d="M30 14c60-5 140-6 240-3"/></svg>
+    </h1>
+    <p class="intro">Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</p>
+    <label class="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="Search places" aria-label="Search places" autocomplete="off">
+    </label>
+  </header>
+  <nav class="notes" id="filters" aria-label="Categories"></nav>
+  <main class="list" id="list"></main>
+</div>
+
+<a class="ask" href="#ask">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+  Ask Pat
+</a>
+
+<script src="./data.js"></script>
+<script>
+const R=window.RECS||[];
+const ORDER=['drink','outdoors','food','entertainment','coffee','shopping'];
+const LABEL={drink:'Drink',outdoors:'Outdoors',food:'Food',entertainment:'Entertainment',coffee:'Coffee',shopping:'Shopping'};
+const counts={};R.forEach(r=>counts[r.category]=(counts[r.category]||0)+1);
+const CATS=[{k:'all',l:'All',n:R.length}].concat(ORDER.filter(k=>counts[k]).concat(Object.keys(counts).filter(k=>!ORDER.includes(k))).map(k=>({k,l:LABEL[k]||k,n:counts[k]})));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state={q:'',cat:'all'};
+function visible(){const q=state.q.trim().toLowerCase();return R.filter(r=>(state.cat==='all'||r.category===state.cat)&&(!q||[r.name,r.excerpt,r.address,r.category,...(r.tags||[])].join(' ').toLowerCase().includes(q)));}
+
+const NOTE={all:'#fff27a',drink:'#ffb3c7',outdoors:'#b8f0a8',food:'#ffd08a',entertainment:'#c9b8ff',coffee:'#e8cfa8',shopping:'#a8e4f0'};
+const HL={drink:'rgba(255,92,160,.38)',outdoors:'rgba(110,230,90,.42)',food:'rgba(255,230,0,.55)',entertainment:'rgba(160,120,255,.35)',coffee:'rgba(255,150,40,.4)',shopping:'rgba(60,200,240,.38)'};
+const ROT=['-3deg','2deg','-1.5deg','3deg','-2deg','1deg','-2.5deg'];
+const PIN='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+const CK='<svg class="ck" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13c2 2 3 4 5 6 3-6 7-11 11-15"/></svg>';
+const EXT='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3"/></svg>';
+/* hand-drawn margin doodles, pen strokes */
+const D='fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const DOODLES={
+  outdoors:`<svg width="34" height="44" viewBox="0 0 34 44" ${D}><path d="M15 43V12c0-5 6-5 6 0v31"/><path d="M15 26H9c-2 0-3-1-3-3v-8c0-3 4-3 4 0v6h5"/><path d="M21 22h4v-8c0-3 4-3 4 0v10c0 2-1 3-3 3h-5"/><path d="M2 43h30"/></svg>`,
+  drink:`<svg width="34" height="44" viewBox="0 0 34 44" ${D}><path d="M7 12h16v26c0 2-1 3-3 3H10c-2 0-3-1-3-3Z"/><path d="M23 17h4c2 0 3 1 3 3v8c0 2-1 3-3 3h-4"/><path d="M6 12c0-4 3-6 6-5 1-3 6-3 8 0 3-1 5 1 4 5"/><path d="M12 20v14M18 20v14"/></svg>`,
+  food:`<svg width="34" height="44" viewBox="0 0 34 44" ${D}><path d="M5 10h24L17 40Z"/><path d="M4 10c8-3 18-3 26 0"/><circle cx="13" cy="17" r="2"/><circle cx="20" cy="22" r="2"/><circle cx="16" cy="29" r="1.6"/></svg>`,
+  entertainment:`<svg width="34" height="44" viewBox="0 0 34 44" ${D}><path d="M12 32V10l16-4v22"/><ellipse cx="8" cy="32" rx="4" ry="3"/><ellipse cx="24" cy="28" rx="4" ry="3"/><path d="M12 15l16-4"/></svg>`,
+  coffee:`<svg width="34" height="44" viewBox="0 0 34 44" ${D}><path d="M5 20h20v10c0 5-4 8-8 8h-4c-4 0-8-3-8-8Z"/><path d="M25 23h3c3 0 3 7 0 7h-3"/><path d="M11 16c-2-3 2-4 0-8M17 16c-2-3 2-4 0-8"/></svg>`,
+  shopping:`<svg width="34" height="44" viewBox="0 0 34 44" ${D}><path d="M6 16h22l-2 24H8Z"/><path d="M12 19v-6c0-6 10-6 10 0v6"/></svg>`,
+  sun:`<svg width="34" height="44" viewBox="0 0 34 44" ${D}><circle cx="17" cy="22" r="6"/><path d="M17 8v5M17 31v5M3 22h5M26 22h5M7 12l3 3M24 29l3 3M27 12l-3 3M10 29l-3 3"/></svg>`,
+  arrow:`<svg width="34" height="44" viewBox="0 0 34 44" ${D}><path d="M4 10c10 2 20 10 22 26"/><path d="M19 31l7 6 4-9"/></svg>`
+};
+
+function renderFilters(){
+  document.getElementById('filters').innerHTML=CATS.map((c,i)=>`<button type="button" data-k="${c.k}" style="--c:${NOTE[c.k]||'#fff27a'};--r:${ROT[i%ROT.length]}" aria-pressed="${state.cat===c.k}">${CK}<span>${esc(c.l)}</span><small>${c.n}</small></button>`).join('');
+}
+function renderList(){
+  const items=visible();
+  document.getElementById('list').innerHTML=items.length?items.map((r,i)=>{
+    let doodle='';
+    if(i%4===1) doodle=`<span class="doodle" style="top:${48+ (i%3)*8}px;left:-46px">${DOODLES[r.category]||DOODLES.sun}</span>`;
+    else if(i%7===3) doodle=`<span class="doodle" style="top:64px;left:-46px">${i%2?DOODLES.arrow:DOODLES.sun}</span>`;
+    return `<article class="item">
+      ${doodle}
+      <span class="num">${i+1}.</span>
+      <h2><span class="hl" style="--hl:${HL[r.category]||HL.food}">${esc(r.name)}</span></h2>
+      <p>${esc(r.excerpt)}</p>
+      ${r.address?`<div class="addr">${PIN}<span>${esc(r.address)}</span></div>`:''}
+      <div class="tags">${(r.tags||[]).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>
+      ${r.external_url?`<a class="ext" href="${esc(r.external_url)}" target="_blank" rel="noopener">${EXT}Website</a>`:''}
+    </article>`}).join(''):'<p class="empty">No places match.</p>';
+}
+document.getElementById('filters').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.cat=b.dataset.k;renderFilters();renderList();});
+document.getElementById('q').addEventListener('input',e=>{state.q=e.target.value;renderList();});
+renderFilters();renderList();
+</script>
+</body>
+</html>

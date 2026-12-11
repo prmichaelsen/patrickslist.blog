@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patrick's List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{--paper:#ebe0c3;--paper2:#f3ead2;--ink:#3e2c1c;--brown:#6b4a2e;--green:#3d5b3a;--leaf:#6f8a5b;--rule:#a8916b}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{color:var(--ink);font-family:"EB Garamond",Georgia,serif;font-size:17px;line-height:1.5;background-color:var(--paper);
+    background-image:
+      radial-gradient(ellipse at 50% 0%,rgba(255,250,230,.55),transparent 60%),
+      radial-gradient(ellipse at 100% 100%,rgba(120,84,40,.16),transparent 55%),
+      radial-gradient(ellipse at 0% 60%,rgba(120,84,40,.10),transparent 50%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-attachment:fixed}
+  a{color:inherit}
+  .sc{font-family:"IM Fell English SC",serif;letter-spacing:.06em}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 18px 120px}
+  header.top{display:flex;justify-content:space-between;align-items:baseline;padding:18px 0 10px;border-bottom:1px solid var(--rule)}
+  .brand{font-family:"IM Fell English SC",serif;font-size:19px;text-decoration:none;letter-spacing:.08em}
+  .about{font-family:"IM Fell English",serif;font-style:italic;font-size:18px;text-decoration:none;color:var(--green)}
+  .about:hover{text-decoration:underline}
+  .title{text-align:center;padding:40px 6px 30px}
+  .title svg{color:var(--green)}
+  .title h1{font-family:"IM Fell English",serif;font-weight:400;font-size:clamp(44px,12vw,96px);line-height:1;margin:10px 0 8px;letter-spacing:-.01em}
+  .title .orn{display:flex;align-items:center;justify-content:center;gap:12px;color:var(--brown)}
+  .title .orn i{display:block;height:1px;width:70px;background:currentColor}
+  .title p{font-family:"IM Fell English",serif;font-style:italic;font-size:20px;max-width:28ch;margin:14px auto 0;color:var(--brown)}
+  .index{border:1px solid var(--rule);outline:1px solid var(--rule);outline-offset:3px;background:rgba(243,234,210,.6);padding:18px 18px 14px;margin:0 3px 36px}
+  .index h2{font-family:"IM Fell English SC",serif;font-weight:400;font-size:18px;letter-spacing:.14em;margin:0 0 10px;text-align:center;color:var(--green)}
+  .search{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--ink);margin:0 0 14px}
+  .search svg{flex:none;color:var(--brown)}
+  .search input{flex:1;min-width:0;border:0;background:transparent;font-family:"EB Garamond",serif;font-style:italic;font-size:18px;padding:8px 0;color:var(--ink);outline:none}
+  .search input::placeholder{color:#8a7558}
+  .filters{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
+  .filters button{display:flex;align-items:baseline;gap:4px;background:none;border:0;padding:5px 0;font-family:"EB Garamond",serif;font-size:17px;color:var(--ink);cursor:pointer;text-align:left}
+  .filters button .n{font-variant:small-caps;letter-spacing:.05em;text-transform:lowercase}
+  .filters button .dots{flex:1;border-bottom:1px dotted var(--brown);transform:translateY(-4px);min-width:10px}
+  .filters button .c{font-variant-numeric:oldstyle-nums;color:var(--brown)}
+  .filters button[aria-pressed="true"] .n{color:var(--green);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+  .filters button[aria-pressed="true"] .c{color:var(--green)}
+  .plates{display:grid;grid-template-columns:1fr;gap:22px}
+  .plate{position:relative;background:var(--paper2);border:1px solid var(--brown);padding:6px;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 2px 8px -4px rgba(62,44,28,.4)}
+  .plate .in{border:1px solid var(--rule);padding:14px 16px 16px;height:100%;display:grid;grid-template-columns:70px 1fr;gap:4px 14px}
+  .plate .hd{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--rule);padding-bottom:6px;margin-bottom:8px;font-family:"IM Fell English SC",serif;font-size:14px;letter-spacing:.12em;color:var(--brown)}
+  .plate .hd .cat{color:var(--green)}
+  .glyph{width:70px;height:70px;border:1px solid var(--rule);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--green);background:radial-gradient(circle,rgba(111,138,91,.10),transparent 70%)}
+  .plate h3{font-family:"IM Fell English",serif;font-style:italic;font-weight:400;font-size:26px;line-height:1.1;margin:0 0 6px}
+  .plate h3 a{text-decoration:none}
+  .plate h3 a:hover{text-decoration:underline;text-decoration-color:var(--leaf)}
+  .plate p{margin:0;font-size:17px}
+  .plate .foot{grid-column:1/-1;margin-top:10px;padding-top:8px;border-top:1px dotted var(--rule);font-size:15px;color:var(--brown);display:grid;gap:3px}
+  .plate .foot .addr{display:flex;gap:6px}
+  .plate .foot .addr svg{flex:none;margin-top:4px}
+  .plate .foot .tags{font-style:italic;color:var(--green)}
+  .empty{font-family:"IM Fell English",serif;font-style:italic;font-size:22px;text-align:center;padding:30px 0}
+  .ask{position:fixed;right:16px;bottom:16px;display:flex;align-items:center;gap:8px;background:var(--green);color:var(--paper2);border:1px solid var(--ink);outline:1px solid var(--green);outline-offset:3px;padding:11px 18px;font-family:"IM Fell English SC",serif;font-size:18px;letter-spacing:.08em;cursor:pointer;box-shadow:0 8px 20px -10px rgba(40,30,10,.6)}
+  .ask:hover{background:#2f4a2d}
+  @media (min-width:720px){
+    .wrap{padding:0 36px 120px}
+    .layout{display:grid;grid-template-columns:260px 1fr;gap:36px;align-items:start}
+    .index{position:sticky;top:20px;margin:0}
+    .filters{grid-template-columns:1fr}
+    .plates{grid-template-columns:1fr 1fr}
+  }
+  @media (min-width:1060px){ .plates{grid-template-columns:repeat(3,1fr)} .plate .in{grid-template-columns:1fr} .glyph{margin:0 auto 8px} .plate h3{text-align:center} .plate p{text-align:center} }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="g-outdoors" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 43V10.5c0-2.2 1.6-3.8 3.5-3.8s3.5 1.6 3.5 3.8V43"/><path d="M20.5 27h-4.2c-2 0-3.3-1.4-3.3-3.4V15.8c0-1.3.9-2.2 2-2.2s2 .9 2 2.2V21h3.5"/><path d="M27.5 23h4.2c1.9 0 3.3-1.4 3.3-3.4v-6.3c0-1.3-.9-2.2-2-2.2s-2 .9-2 2.2V18h-3.5"/><path d="M24 11v30M22.4 14v1.4M25.7 19v1.4M22.4 26v1.4M25.7 33v1.4"/><path d="M8 43h32"/><path d="M11 43c1-1.6 2.4-2.4 4-2.4M33 43c1-1.8 2.6-2.6 4.6-2.4"/></g></symbol>
+    <symbol id="g-coffee" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21h22v8.5c0 6-4.9 10.5-11 10.5s-11-4.5-11-10.5z"/><path d="M33 24h2.3c2.4 0 4.2 1.8 4.2 4.1s-1.8 4.2-4.2 4.2H32"/><path d="M7 43.5h30"/><path d="M17 15.5c-1.4-1.6-1.4-3.4 0-5s1.4-3.4 0-5M22.5 15.5c-1.4-1.6-1.4-3.4 0-5s1.4-3.4 0-5M28 15.5c-1.4-1.6-1.4-3.4 0-5s1.4-3.4 0-5"/></g></symbol>
+    <symbol id="g-drink" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 15h17l-1.6 26.5c0 .8-.7 1.5-1.5 1.5H17.1c-.8 0-1.5-.7-1.5-1.5z"/><path d="M31 19h3.2c1.9 0 3.3 1.5 3.3 3.3v7.4c0 1.8-1.4 3.3-3.3 3.3h-3.9"/><path d="M13.3 15c-1.8-.3-2.8-1.8-2.4-3.5.4-1.9 2.4-2.9 4.2-2.1.8-2.2 3.2-3.3 5.4-2.4 1.4-1.6 3.9-1.8 5.6-.4 1.9-.9 4.2.1 4.9 2.1 1.6.4 2.5 2.1 2 3.7-.4 1.4-1.6 2.3-3 2.4"/><path d="M19.5 22v15M25.5 22v15"/></g></symbol>
+    <symbol id="g-food" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 25h34c0 8.3-7.6 14-17 14S7 33.3 7 25z"/><path d="M16 39.5l-1 3.5h18l-1-3.5"/><path d="M13 25c1-3.4 4-5.6 7.6-5.6M21 25c.8-2.6 3.1-4.2 5.8-4.2 2.6 0 4.8 1.6 5.6 4.2"/><path d="M27 19.6L37.5 6M31.3 21L41 8.6"/></g></symbol>
+    <symbol id="g-entertainment" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V13h36v3.5a4.5 4.5 0 0 0 0 9V29H6v-3.5a4.5 4.5 0 0 0 0-9z" transform="rotate(-10 24 24)"/><path d="M30 12.5l2.8 15.8" stroke-dasharray="2 2.4" transform="rotate(-10 24 24) translate(-2 .5)"/><path d="M15 19.5h9M15 23.5h6" transform="rotate(-10 24 24)"/><path d="M10 38h28M14 42h20"/></g></symbol>
+    <symbol id="g-shopping" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17h28l-2.2 24.5c-.1.8-.8 1.5-1.6 1.5H13.8c-.8 0-1.5-.7-1.6-1.5z"/><path d="M17.5 21v-7.5a6.5 6.5 0 0 1 13 0V21"/><path d="M16 30c2.6 1.8 5.4 2.6 8 2.6s5.4-.8 8-2.6" stroke-dasharray="1.6 2"/></g></symbol>
+    <symbol id="g-sprig" viewBox="0 0 120 24"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M4 12h112"/><path d="M60 12c-5-6-12-8-18-6 4 4 10 6 18 6zM60 12c5-6 12-8 18-6-4 4-10 6-18 6zM60 12c-5 6-12 8-18 6 4-4 10-6 18-6zM60 12c5 6 12 8 18 6-4-4-10-6-18-6z"/><circle cx="60" cy="12" r="2.2" fill="currentColor"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">Patrick's List</a>
+    <a class="about" href="/about">About</a>
+  </header>
+
+  <section class="title">
+    <svg width="120" height="24" aria-hidden="true"><use href="#g-sprig"/></svg>
+    <h1>Patrick's List</h1>
+    <div class="orn"><i></i><span class="sc" id="tally"></span><i></i></div>
+    <p>Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</p>
+  </section>
+
+  <div class="layout">
+    <aside class="index">
+      <h2>Index</h2>
+      <label class="search">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="q" type="search" placeholder="Search places" aria-label="Search places" autocomplete="off">
+      </label>
+      <nav class="filters" id="filters" aria-label="Categories"></nav>
+    </aside>
+    <main class="plates" id="list"></main>
+  </div>
+</div>
+
+<button class="ask" type="button" aria-label="Ask Pat">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+  Ask Pat
+</button>
+
+<script src="./data.js"></script>
+<script>
+(function(){
+  const R = window.RECS || [];
+  const ORDER = ["drink","outdoors","food","entertainment","coffee","shopping"];
+  const counts = {}; R.forEach(r => counts[r.category] = (counts[r.category] || 0) + 1);
+  const cats = Object.keys(counts).sort((a,b) => counts[b]-counts[a] || ORDER.indexOf(a)-ORDER.indexOf(b));
+  const label = c => c.charAt(0).toUpperCase() + c.slice(1);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const pin = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>';
+  let active = "all", q = "";
+  const $f = document.getElementById("filters"), $l = document.getElementById("list"), $q = document.getElementById("q");
+  document.getElementById("tally").textContent = R.length + " places";
+
+  function filters(){
+    const all = [["all","All",R.length]].concat(cats.map(c => [c,label(c),counts[c]]));
+    $f.innerHTML = all.map(([k,n,c]) => `<button type="button" data-k="${k}" aria-pressed="${k===active}"><span class="n">${n}</span><span class="dots"></span><span class="c">${c}</span></button>`).join("");
+  }
+  function match(r){
+    if (active !== "all" && r.category !== active) return false;
+    if (!q) return true;
+    return [r.name, r.excerpt, r.address, r.category, (r.tags||[]).join(" ")].join(" ").toLowerCase().includes(q);
+  }
+  function card(r, i){
+    const name = r.external_url ? `<a href="${esc(r.external_url)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name);
+    const hasFoot = r.address || (r.tags||[]).length;
+    return `<article class="plate"><div class="in">
+      <div class="hd"><span>No. ${i+1}</span><span class="cat">${esc(label(r.category))}</span></div>
+      <div class="glyph"><svg width="46" height="46" aria-hidden="true"><use href="#g-${esc(r.category)}"/></svg></div>
+      <div><h3>${name}</h3><p>${esc(r.excerpt)}</p></div>
+      ${hasFoot ? `<div class="foot">${r.address ? `<span class="addr">${pin}<span>${esc(r.address)}</span></span>` : ""}${(r.tags||[]).length ? `<span class="tags">${r.tags.map(esc).join(", ")}</span>` : ""}</div>` : ""}
+    </div></article>`;
+  }
+  function render(){
+    const items = R.map((r,i) => [r,i]).filter(([r]) => match(r));
+    $l.innerHTML = items.length ? items.map(([r,i]) => card(r,i)).join("") : '<p class="empty">No places match.</p>';
+  }
+  $f.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; active = b.dataset.k; filters(); render(); });
+  $q.addEventListener("input", () => { q = $q.value.trim().toLowerCase(); render(); });
+  filters(); render();
+})();
+</script>
+</body>
+</html>
