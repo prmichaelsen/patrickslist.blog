@@ -24,7 +24,7 @@ import React, {
 import { MessageCircle, ChevronRight, ChevronDown, X, Send, Beer, Music, Mountain } from 'lucide-react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { Modal } from './Modal'
-import { sanitizeStoredMessage, buildHistoryForSend } from '~/utils/chat-history'
+import { sanitizeStoredMessage, buildChatRequestBody } from '~/utils/chat-history'
 import type { Recommendation } from '~/utils/types'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -394,25 +394,34 @@ function ChatContent({
         display:        'flex',
         alignItems:     'center',
         padding:        '0 8px 0 16px',
-        height:         'var(--pl-header-h, 52px)',
+        height:         'var(--pl-header-h, 56px)',
         flexShrink:     0,
-        borderBottom:   '1px solid var(--line)',
+        borderBottom:   '2px solid var(--ink)',
         gap:            '8px',
       }}>
-        <span style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--ink)', flex: 1 }}>
+        <span style={{
+          fontFamily: 'var(--font-display)',
+          fontSize:   '20px',
+          color:      'var(--ink)',
+          flex:       1,
+          lineHeight: 1,
+        }}>
           Ask Pat
         </span>
         {messages.length > 0 && (
           <button
             onClick={onNewChat}
             style={{
-              padding:      '4px 10px',
-              fontSize:     '0.75rem',
-              color:        'var(--muted)',
-              background:   'none',
-              border:       '1px solid var(--line)',
-              borderRadius: '6px',
-              cursor:       'pointer',
+              padding:    '4px 10px',
+              fontFamily: 'var(--font-sans)',
+              fontSize:   '11px',
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              color:      'var(--ink)',
+              background: 'none',
+              border:     '2px solid var(--ink)',
+              cursor:     'pointer',
+              borderRadius: 0,
             }}
           >
             New chat
@@ -422,16 +431,16 @@ function ChatContent({
           onClick={onClose}
           aria-label="Collapse chat"
           style={{
-            width:           '44px',
-            height:          '44px',
-            display:         'flex',
-            alignItems:      'center',
-            justifyContent:  'center',
-            background:      'none',
-            border:          'none',
-            cursor:          'pointer',
-            color:           'var(--muted)',
-            flexShrink:      0,
+            width:          '44px',
+            height:         '44px',
+            display:        'flex',
+            alignItems:     'center',
+            justifyContent: 'center',
+            background:     'none',
+            border:         'none',
+            cursor:         'pointer',
+            color:          'var(--ink)',
+            flexShrink:     0,
           }}
         >
           {isDesktopPanel ? <ChevronRight size={22} /> : <ChevronDown size={22} />}
@@ -457,16 +466,7 @@ function ChatContent({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
             {/* Welcome bubble — static, not persisted */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-              <div style={{
-                maxWidth:     '85%',
-                background:   'var(--surface)',
-                color:        'var(--ink)',
-                borderRadius: '14px 14px 14px 2px',
-                padding:      '8px 12px',
-                fontSize:     '0.9rem',
-                lineHeight:   1.5,
-                border:       '1px solid var(--line)',
-              }}>
+              <div className="chat-welcome-bubble">
                 {WELCOME_TEXT}
               </div>
             </div>
@@ -476,21 +476,7 @@ function ChatContent({
                 <button
                   key={label}
                   onClick={() => onBadgeTap(label)}
-                  style={{
-                    display:      'flex',
-                    alignItems:   'center',
-                    gap:          '6px',
-                    padding:      '0 14px',
-                    height:       '40px',
-                    borderRadius: '99px',
-                    border:       '1px solid var(--balance)',
-                    background:   'transparent',
-                    color:        'var(--balance)',
-                    fontSize:     '0.85rem',
-                    fontWeight:   500,
-                    cursor:       'pointer',
-                    whiteSpace:   'nowrap',
-                  }}
+                  className="chat-example-badge"
                 >
                   <Icon size={15} />
                   {label}
@@ -501,16 +487,7 @@ function ChatContent({
         )}
         {messages.map((msg, i) => (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
-            <div style={{
-              maxWidth:     '85%',
-              background:   msg.role === 'user' ? 'var(--balance)' : 'var(--surface)',
-              color:        msg.role === 'user' ? '#fff' : 'var(--ink)',
-              borderRadius: msg.role === 'user' ? '14px 14px 2px 14px' : '14px 14px 14px 2px',
-              padding:      '8px 12px',
-              fontSize:     '0.9rem',
-              lineHeight:   1.5,
-              border:       msg.role === 'assistant' ? '1px solid var(--line)' : 'none',
-            }}>
+            <div className={msg.role === 'user' ? 'chat-bubble-user' : 'chat-bubble-ai'}>
               {msg.role === 'assistant'
                 ? renderTextWithRefs(msg.text, msg.refs, onRecClick)
                 : msg.text}
@@ -522,16 +499,7 @@ function ChatContent({
                   <button
                     key={ref.slug}
                     onClick={() => onRecClick(ref.slug, ref.name)}
-                    style={{
-                      padding:      '4px 12px',
-                      borderRadius: '99px',
-                      border:       '1px solid var(--balance)',
-                      background:   'transparent',
-                      color:        'var(--balance)',
-                      fontSize:     '0.78rem',
-                      fontWeight:   500,
-                      cursor:       'pointer',
-                    }}
+                    className="chat-ref-chip"
                   >
                     {ref.name}
                   </button>
@@ -541,15 +509,7 @@ function ChatContent({
           </div>
         ))}
         {loading && (
-          <div style={{
-            alignSelf:    'flex-start',
-            background:   'var(--surface)',
-            border:       '1px solid var(--line)',
-            borderRadius: '14px 14px 14px 2px',
-            padding:      '8px 12px',
-            fontSize:     '0.9rem',
-            color:        'var(--muted)',
-          }}>
+          <div className="chat-bubble-thinking">
             Thinking…
           </div>
         )}
@@ -582,24 +542,7 @@ function ChatContent({
           placeholder="Ask anything about the neighborhood…"
           disabled={loading}
           aria-label="Chat message"
-          style={{
-            flex:        1,
-            resize:      'none',
-            border:      '1px solid var(--line)',
-            borderRadius:'8px',
-            padding:     '8px 12px',
-            fontSize:    '16px',
-            background:  'var(--surface)',
-            color:       'var(--ink)',
-            lineHeight:  1.4,
-            minHeight:   '40px',
-            maxHeight:   '120px',
-            overflowY:   'auto',
-            outline:     'none',
-            fontFamily:  'inherit',
-          }}
-          onFocus={e => (e.target.style.borderColor = 'var(--balance)')}
-          onBlur={e  => (e.target.style.borderColor = 'var(--line)')}
+          className="chat-composer-textarea"
         />
         <button
           onClick={() => {
@@ -608,19 +551,10 @@ function ChatContent({
           }}
           disabled={!input.trim() || loading}
           aria-label="Send"
+          className="chat-send-btn"
           style={{
-            height:          '40px',
-            width:           '40px',
-            flexShrink:      0,
-            background:      input.trim() && !loading ? 'var(--balance)' : 'var(--line)',
-            border:          'none',
-            borderRadius:    '8px',
-            cursor:          input.trim() && !loading ? 'pointer' : 'default',
-            display:         'flex',
-            alignItems:      'center',
-            justifyContent:  'center',
-            color:           '#fff',
-            transition:      'background 0.15s',
+            background: input.trim() && !loading ? 'var(--ink)' : 'var(--muted)',
+            cursor:     input.trim() && !loading ? 'pointer' : 'default',
           }}
         >
           <Send size={16} />
@@ -815,20 +749,10 @@ export function Chat() {
     setLoading(true)
 
     try {
-      // Build prior conversation turns so the model can answer follow-up
-      // questions ("can you repeat that?", "which of those is closest?", etc.).
-      // Uses the messages state before the new user message was appended.
-      const history = buildHistoryForSend(messages)
-
       const res = await fetch('/api/chat', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message:          text,
-          session_id:       sessionId,
-          is_first_message: messages.length === 0,
-          history,
-        }),
+        body: JSON.stringify(buildChatRequestBody({ text, messages, sessionId })),
       })
       const data = await res.json() as {
         reply?: string
@@ -899,13 +823,13 @@ export function Chat() {
           // their bottom borders meet flush at y = --pl-header-h.
           <div
             id="pl-chat-panel"
+            className="pl-chat-panel"
             style={{
               position:      'fixed',
               top:           0,
               right:         0,
               width:         `${panelW}px`,
               height:        '100dvh',
-              background:    'var(--surface)',
               display:       'flex',
               flexDirection: 'column',
               zIndex:        500,
@@ -999,26 +923,7 @@ export function Chat() {
           <button
             onClick={handleDeskExpand}
             aria-label="Open Ask Pat chat"
-            style={{
-              position:     'fixed',
-              bottom:       'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
-              right:        '24px',
-              height:       '56px',
-              paddingLeft:  '16px',
-              paddingRight: '20px',
-              borderRadius: '99px',
-              background:   'var(--balance)',
-              border:       'none',
-              cursor:       'pointer',
-              display:      'flex',
-              alignItems:   'center',
-              gap:          '8px',
-              zIndex:       999,
-              boxShadow:    '0 2px 12px rgba(0,0,0,0.18)',
-              color:        '#fff',
-              fontSize:     '0.9rem',
-              fontWeight:   600,
-            }}
+            className="ask-pat-pill"
           >
             <MessageCircle size={20} />
             Ask Pat
@@ -1032,25 +937,10 @@ export function Chat() {
           <button
             onClick={handleMobileOpenChat}
             aria-label="Ask Pat"
-            style={{
-              position:      'fixed',
-              bottom:        'max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
-              right:         '24px',
-              width:         '56px',
-              height:        '56px',
-              borderRadius:  '50%',
-              background:    'var(--balance)',
-              border:        'none',
-              cursor:        'pointer',
-              display:       'flex',
-              alignItems:    'center',
-              justifyContent:'center',
-              zIndex:        999,
-              boxShadow:     '0 2px 12px rgba(0,0,0,0.18)',
-              color:         '#fff',
-            }}
+            className="ask-pat-btn"
           >
             <MessageCircle size={24} />
+            Ask Pat
           </button>
         )
       )}

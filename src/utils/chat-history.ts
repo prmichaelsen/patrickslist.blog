@@ -123,3 +123,35 @@ export function buildHistoryForSend(messages: StoredMessage[]): HistoryTurn[] {
     .slice(-HISTORY_CAP)
     .map(m => ({ role: m.role, content: m.text }))
 }
+
+// ── Client-side: build complete POST /api/chat request body ───────────────────
+
+export interface ChatRequestBody {
+  message:          string
+  session_id:       string | null
+  is_first_message: boolean
+  history:          HistoryTurn[]
+}
+
+/**
+ * Build the complete body object for POST /api/chat.
+ *
+ * Always includes `history` so multi-turn context is preserved across all
+ * chat surfaces (Chat.tsx desktop panel, ask.tsx phone page).
+ *
+ * RULE: every surface that calls POST /api/chat MUST use this function —
+ * never hand-roll the body object. The chat-history.test.ts contract test
+ * verifies both known callers use it.
+ */
+export function buildChatRequestBody(params: {
+  text:      string
+  messages:  StoredMessage[]
+  sessionId: string | null
+}): ChatRequestBody {
+  return {
+    message:          params.text,
+    session_id:       params.sessionId,
+    is_first_message: params.messages.length === 0,
+    history:          buildHistoryForSend(params.messages),
+  }
+}

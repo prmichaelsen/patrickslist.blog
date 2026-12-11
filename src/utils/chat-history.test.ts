@@ -1,8 +1,15 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// ESM-safe __dirname equivalent (vitest runs in Node ESM context)
+const __dirname = dirname(fileURLToPath(import.meta.url))
 import {
   sanitizeHistory,
   sanitizeStoredMessage,
   buildHistoryForSend,
+  buildChatRequestBody,
   HISTORY_CAP,
   type StoredMessage,
 } from './chat-history'
@@ -203,5 +210,68 @@ describe('buildHistoryForSend', () => {
     ]
     const result = buildHistoryForSend(msgs)
     expect(result[0].content).toBe('Plain reply text.')
+  })
+})
+
+// ── buildChatRequestBody ──────────────────────────────────────────────────────
+
+describe('buildChatRequestBody', () => {
+  it('always includes a history field', () => {
+    const body = buildChatRequestBody({ text: 'hello', messages: [], sessionId: null })
+    expect(body).toHaveProperty('history')
+    expect(Array.isArray(body.history)).toBe(true)
+  })
+
+  it('populates history from prior messages', () => {
+    const messages: StoredMessage[] = [
+      { role: 'user',      text: 'Where should I eat?' },
+      { role: 'assistant', text: "Try Spinato's." },
+    ]
+    const body = buildChatRequestBody({ text: 'What else?', messages, sessionId: 'sid-1' })
+    expect(body.history).toHaveLength(2)
+    expect(body.history[0]).toEqual({ role: 'user',      content: 'Where should I eat?' })
+    expect(body.history[1]).toEqual({ role: 'assistant', content: "Try Spinato's." })
+  })
+
+  it('sets is_first_message=true when no prior messages', () => {
+    const body = buildChatRequestBody({ text: 'First', messages: [], sessionId: null })
+    expect(body.is_first_message).toBe(true)
+    expect(body.history).toEqual([])
+  })
+
+  it('sets is_first_message=false when prior messages exist', () => {
+    const messages: StoredMessage[] = [{ role: 'user', text: 'Earlier' }]
+    const body = buildChatRequestBody({ text: 'Now', messages, sessionId: null })
+    expect(body.is_first_message).toBe(false)
+  })
+
+  it('passes session_id through', () => {
+    const body = buildChatRequestBody({ text: 'Hi', messages: [], sessionId: 'my-session' })
+    expect(body.session_id).toBe('my-session')
+  })
+})
+
+// ── POST /api/chat caller contract ───────────────────────────────────────────
+//
+// Every surface that calls POST /api/chat MUST use buildChatRequestBody so the
+// history field is never omitted. This test fails if either known caller is
+// rewritten to hand-roll the body object without using the shared helper.
+//
+// If you add a new caller, add its path to CHAT_CALLERS below.
+
+const CHAT_CALLERS = [
+  resolve(__dirname, '../routes/ask.tsx'),
+  resolve(__dirname, '../components/Chat.tsx'),
+]
+
+describe('POST /api/chat caller contract', () => {
+  it('every caller uses buildChatRequestBody (never hand-rolls the body)', () => {
+    for (const file of CHAT_CALLERS) {
+      const src = readFileSync(file, 'utf-8')
+      expect(
+        src,
+        `${file.split('/').slice(-2).join('/')}: must call buildChatRequestBody`,
+      ).toContain('buildChatRequestBody')
+    }
   })
 })

@@ -81,9 +81,7 @@ describe('parseChatResponse — truncated JSON salvage (bug regression)', () => 
   })
 
   it("decodes JSON escape sequences in salvaged text", () => {
-    // Model may emit \" inside the text value.
-    const raw = `{"text":"It\\'s a \\"good\\" spot.","ref`
-    // Build a raw string with actual JSON escaping
+    // Model may emit \" inside the text value. Build the raw string explicitly:
     const raw2 = '{"text":"It\'s a \\"good\\" spot.","ref'
     const { reply } = parseChatResponse(raw2, SLUGS)
     expect(reply).toBe(`It's a "good" spot.`)

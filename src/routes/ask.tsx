@@ -22,6 +22,7 @@ import React, { useState, useRef, useEffect } from 'react'
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { ChevronDown, Send, Beer, Music, Mountain } from 'lucide-react'
 import { Modal } from '~/components/Modal'
+import { sanitizeStoredMessage, buildChatRequestBody } from '~/utils/chat-history'
 import type { Recommendation } from '~/utils/types'
 
 export const Route = createFileRoute('/ask')({
@@ -66,7 +67,13 @@ const STORAGE_MESSAGES = 'pl_messages_v2'
 const STORAGE_SESSION  = 'pl_session_v2'
 
 function loadMessages(): Message[] {
-  try { const r = localStorage.getItem(STORAGE_MESSAGES); return r ? JSON.parse(r) as Message[] : [] } catch { return [] }
+  try {
+    const r = localStorage.getItem(STORAGE_MESSAGES)
+    const msgs = r ? JSON.parse(r) as Message[] : []
+    // Sanitize stored assistant messages that may carry raw gateway JSON as text
+    // (messages stored before commit ee917ca). Mirrors Chat.tsx's loadMessages.
+    return msgs.map(m => sanitizeStoredMessage(m) as Message)
+  } catch { return [] }
 }
 function saveMessages(msgs: Message[]) {
   try { localStorage.setItem(STORAGE_MESSAGES, JSON.stringify(msgs)) } catch { /* ignore */ }
@@ -134,13 +141,15 @@ function RecDetailContent({ data, onClose }: { data: OpenRecData; onClose: () =>
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '0 16px', height: 'var(--pl-header-h, 52px)', flexShrink: 0,
-        borderBottom: '1px solid var(--line)', gap: '8px' }}>
-        <span id="rec-detail-title" style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--ink)',
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.name}</span>
+        padding: '0 16px', height: 'var(--pl-header-h, 56px)', flexShrink: 0,
+        borderBottom: '2px solid var(--ink)', gap: '8px' }}>
+        <span id="rec-detail-title" style={{
+          fontFamily: 'var(--font-display)', fontSize: '20px', color: 'var(--ink)',
+          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1,
+        }}>{data.name}</span>
         <button onClick={onClose} aria-label="Close" style={{ flexShrink: 0, width: '44px',
           height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', borderRadius: '8px' }}>
+          background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink)' }}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
           </svg>
@@ -274,11 +283,7 @@ function AskPage() {
       const res = await fetch('/api/chat', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message:          text,
-          session_id:       sessionId,
-          is_first_message: messages.length === 0,
-        }),
+        body: JSON.stringify(buildChatRequestBody({ text, messages, sessionId })),
       })
       const data = await res.json() as {
         reply?: string; refs?: RecRef[]; error?: string
@@ -343,25 +348,40 @@ function AskPage() {
           display:        'flex',
           alignItems:     'center',
           padding:        '0 8px 0 16px',
-          height:         'var(--pl-header-h, 52px)',
+          height:         'var(--pl-header-h, 56px)',
           flexShrink:     0,
-          borderBottom:   '1px solid var(--line)',
-          background:     'var(--surface)',
+          borderBottom:   '2px solid var(--ink)',
+          background:     'var(--paper)',
           gap:            '8px',
         }}>
-          <span style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--ink)', flex: 1 }}>
+          <span style={{
+            fontFamily: 'var(--font-display)',
+            fontSize:   '20px',
+            color:      'var(--ink)',
+            flex:       1,
+            lineHeight: 1,
+          }}>
             Ask Pat
           </span>
           {messages.length > 0 && (
-            <button onClick={handleNewChat} style={{ padding: '4px 10px', fontSize: '0.75rem',
-              color: 'var(--muted)', background: 'none', border: '1px solid var(--line)',
-              borderRadius: '6px', cursor: 'pointer' }}>
+            <button onClick={handleNewChat} style={{
+              padding:    '4px 10px',
+              fontFamily: 'var(--font-sans)',
+              fontSize:   '11px',
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              color:      'var(--ink)',
+              background: 'none',
+              border:     '2px solid var(--ink)',
+              borderRadius: 0,
+              cursor:     'pointer',
+            }}>
               New chat
             </button>
           )}
           <button onClick={handleClose} aria-label="Close chat" style={{ width: '44px', height: '44px',
             display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none',
-            border: 'none', cursor: 'pointer', color: 'var(--muted)', flexShrink: 0 }}>
+            border: 'none', cursor: 'pointer', color: 'var(--ink)', flexShrink: 0 }}>
             <ChevronDown size={22} />
           </button>
         </div>
@@ -383,23 +403,12 @@ function AskPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
               {/* Welcome bubble — static, not persisted */}
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-                <div style={{ maxWidth: '85%', background: 'var(--surface)', color: 'var(--ink)',
-                  borderRadius: '14px 14px 14px 2px', padding: '8px 12px',
-                  fontSize: '0.9rem', lineHeight: 1.5, border: '1px solid var(--line)' }}>
-                  {WELCOME_TEXT}
-                </div>
+                <div className="chat-welcome-bubble">{WELCOME_TEXT}</div>
               </div>
               {/* Example badges — tap sends immediately */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingLeft: '2px' }}>
                 {EXAMPLE_BADGES.map(({ label, Icon }) => (
-                  <button
-                    key={label}
-                    onClick={() => void send(label)}
-                    style={{ display: 'flex', alignItems: 'center', gap: '6px',
-                      padding: '0 14px', height: '40px', borderRadius: '99px',
-                      border: '1px solid var(--balance)', background: 'transparent',
-                      color: 'var(--balance)', fontSize: '0.85rem', fontWeight: 500,
-                      cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  <button key={label} onClick={() => void send(label)} className="chat-example-badge">
                     <Icon size={15} />
                     {label}
                   </button>
@@ -410,12 +419,7 @@ function AskPage() {
           {messages.map((msg, i) => (
             <div key={i} style={{ display: 'flex', flexDirection: 'column',
               alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
-              <div style={{ maxWidth: '85%',
-                background:   msg.role === 'user' ? 'var(--balance)' : 'var(--surface)',
-                color:        msg.role === 'user' ? '#fff' : 'var(--ink)',
-                borderRadius: msg.role === 'user' ? '14px 14px 2px 14px' : '14px 14px 14px 2px',
-                padding:      '8px 12px', fontSize: '0.9rem', lineHeight: 1.5,
-                border:       msg.role === 'assistant' ? '1px solid var(--line)' : 'none' }}>
+              <div className={msg.role === 'user' ? 'chat-bubble-user' : 'chat-bubble-ai'}>
                 {msg.role === 'assistant'
                   ? renderTextWithRefs(msg.text, msg.refs, handleOpenRec)
                   : msg.text}
@@ -424,9 +428,7 @@ function AskPage() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px', maxWidth: '85%' }}>
                   {msg.refs.map(ref => (
                     <button key={ref.slug} onClick={() => handleOpenRec(ref.slug, ref.name)}
-                      style={{ padding: '4px 12px', borderRadius: '99px', border: '1px solid var(--balance)',
-                        background: 'transparent', color: 'var(--balance)', fontSize: '0.78rem',
-                        fontWeight: 500, cursor: 'pointer' }}>
+                      className="chat-ref-chip">
                       {ref.name}
                     </button>
                   ))}
@@ -434,21 +436,16 @@ function AskPage() {
               )}
             </div>
           ))}
-          {loading && (
-            <div style={{ alignSelf: 'flex-start', background: 'var(--surface)', border: '1px solid var(--line)',
-              borderRadius: '14px 14px 14px 2px', padding: '8px 12px', fontSize: '0.9rem', color: 'var(--muted)' }}>
-              Thinking…
-            </div>
-          )}
+          {loading && <div className="chat-bubble-thinking">Thinking…</div>}
           {error && <p style={{ color: 'var(--warn)', fontSize: '0.8rem', alignSelf: 'flex-start' }}>{error}</p>}
           <div ref={bottomRef} />
         </div>
 
         {/* Composer — flex none, safe-area padding at bottom */}
-        <div style={{ flexShrink: 0, borderTop: '1px solid var(--line)', display: 'flex',
+        <div style={{ flexShrink: 0, borderTop: '2px solid var(--ink)', display: 'flex',
           gap: '8px', padding: '10px 12px',
           paddingBottom: 'max(10px, env(safe-area-inset-bottom, 10px))',
-          alignItems: 'flex-end', background: 'var(--surface)' }}>
+          alignItems: 'flex-end', background: 'var(--paper)' }}>
           <textarea
             ref={textareaRef}
             rows={1}
@@ -458,23 +455,17 @@ function AskPage() {
             placeholder="Ask anything about the neighborhood…"
             disabled={loading}
             aria-label="Chat message"
-            style={{ flex: 1, resize: 'none', border: '1px solid var(--line)', borderRadius: '8px',
-              padding: '8px 12px', fontSize: '16px', background: 'var(--bg)', color: 'var(--ink)',
-              lineHeight: 1.4, minHeight: '40px', maxHeight: '120px', overflowY: 'auto',
-              outline: 'none', fontFamily: 'inherit' }}
-            onFocus={e => (e.target.style.borderColor = 'var(--balance)')}
-            onBlur={e  => (e.target.style.borderColor = 'var(--line)')}
+            className="chat-composer-textarea"
           />
           <button
             onClick={() => void send()}
             disabled={!input.trim() || loading}
             aria-label="Send"
-            style={{ height: '40px', width: '40px', flexShrink: 0,
-              background: input.trim() && !loading ? 'var(--balance)' : 'var(--line)',
-              border: 'none', borderRadius: '8px',
-              cursor: input.trim() && !loading ? 'pointer' : 'default',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#fff', transition: 'background 0.15s' }}>
+            className="chat-send-btn"
+            style={{
+              background: input.trim() && !loading ? 'var(--ink)' : 'var(--muted)',
+              cursor:     input.trim() && !loading ? 'pointer' : 'default',
+            }}>
             <Send size={16} />
           </button>
         </div>
