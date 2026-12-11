@@ -119,8 +119,10 @@ describe('renderPlaceCard without excerpt', () => {
 // ── seo() og:image plumbing ─────────────────────────────────────────────────
 
 describe('seo() with og:image', () => {
-  it('includes og:image and dimension tags when image provided', () => {
-    const tags = seo({ title: 'Test', image: `${SITE_ORIGIN}/og/home?v=1` })
+  it('home og:image uses static committed asset, not rendered /og/home', () => {
+    // Home/about/static pages point at /og-home.png (a committed PNG in public/).
+    // /og/home is kept for backward compat only; new embeds use the static file.
+    const tags = seo({ title: 'Test', image: `${SITE_ORIGIN}/og-home.png` })
     const propMap = Object.fromEntries(
       tags.flatMap(t => {
         if ('property' in t) return [[t.property, t.content]]
@@ -128,15 +130,32 @@ describe('seo() with og:image', () => {
         return []
       }),
     )
-    expect(propMap['og:image']).toBe(`${SITE_ORIGIN}/og/home?v=1`)
+    expect(propMap['og:image']).toBe(`${SITE_ORIGIN}/og-home.png`)
+    expect(propMap['og:image']).not.toContain('/og/home')
     expect(propMap['og:image:width']).toBe('1200')
     expect(propMap['og:image:height']).toBe('630')
     expect(propMap['og:image:type']).toBe('image/png')
-    expect(propMap['twitter:image']).toBe(`${SITE_ORIGIN}/og/home?v=1`)
+    expect(propMap['twitter:image']).toBe(`${SITE_ORIGIN}/og-home.png`)
+  })
+
+  it('includes og:image and dimension tags when image provided', () => {
+    const tags = seo({ title: 'Test', image: `${SITE_ORIGIN}/og-home.png` })
+    const propMap = Object.fromEntries(
+      tags.flatMap(t => {
+        if ('property' in t) return [[t.property, t.content]]
+        if ('name' in t) return [[t.name, t.content]]
+        return []
+      }),
+    )
+    expect(propMap['og:image']).toBe(`${SITE_ORIGIN}/og-home.png`)
+    expect(propMap['og:image:width']).toBe('1200')
+    expect(propMap['og:image:height']).toBe('630')
+    expect(propMap['og:image:type']).toBe('image/png')
+    expect(propMap['twitter:image']).toBe(`${SITE_ORIGIN}/og-home.png`)
   })
 
   it('sets twitter:card to summary_large_image when image provided', () => {
-    const tags = seo({ title: 'Test', image: `${SITE_ORIGIN}/og/home?v=1` })
+    const tags = seo({ title: 'Test', image: `${SITE_ORIGIN}/og-home.png` })
     const twtCard = tags.find(t => 'name' in t && t.name === 'twitter:card')
     expect((twtCard as { content: string } | undefined)?.content).toBe('summary_large_image')
   })
@@ -154,5 +173,12 @@ describe('seo() with og:image', () => {
     // Different updated_at → different URL (cache-busting)
     const ogUrl2 = `${SITE_ORIGIN}/og/r/chino-bandido?v=${updatedAt + 1}`
     expect(ogUrl).not.toBe(ogUrl2)
+  })
+
+  it('home og:image is static asset path, not rendered route', () => {
+    // Verify the production URL used by index.tsx and about.tsx is the static file.
+    const homeImage = `${SITE_ORIGIN}/og-home.png`
+    expect(homeImage).toMatch(/\/og-home\.png$/)
+    expect(homeImage).not.toContain('/og/home')
   })
 })

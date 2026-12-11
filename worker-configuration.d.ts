@@ -3,6 +3,8 @@ interface Env {
   KV: KVNamespace
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   BROWSER?: any // opaque Cloudflare Browser Rendering binding
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ASSETS?: any  // CF Workers Assets binding — serves static files from public/
   GATEWAY_TOKEN?: string
   WRITE_TOKEN?: string
   CHAT_ENABLED?: string

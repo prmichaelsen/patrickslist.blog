@@ -5,7 +5,12 @@ import { seo, SITE_ORIGIN } from '~/utils/seo'
 
 export const Route = createFileRoute('/about')({
   head: () => ({
-    meta: seo({ title: "About — Patrick's List", url: SITE_ORIGIN + '/about' }),
+    meta: seo({
+      title:    "About — Patrick's List",
+      url:      SITE_ORIGIN + '/about',
+      image:    `${SITE_ORIGIN}/og-home.png`,
+      imageAlt: "Patrick's List — places near Priest & University, Tempe AZ",
+    }),
     links: [{ rel: 'canonical', href: SITE_ORIGIN + '/about' }],
   }),
   component: AboutPage,

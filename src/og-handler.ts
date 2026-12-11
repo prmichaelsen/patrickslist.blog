@@ -7,16 +7,17 @@
  *    /og-render/home and /og-render/r/:slug. These pages are screenshotted by
  *    Browser Rendering. No app shell, no React hydration — just the card HTML.
  *
- * 2. handleOgImage(request, url, env, ctx) — Browser Rendering pipeline.
- *    Checks KV cache first (cache-first prevents crawler abuse). On miss,
- *    screenshots the render page via puppeteer and stores result in KV (30d).
+ * 2. handleOgImage(request, url, env, ctx) — OG image endpoint.
+ *    /og/home        → serves committed static PNG at /og-home.png (no rendering).
+ *    /og/r/:slug?v=  → Browser Rendering pipeline with KV cache (30d). Falls
+ *                      back to the static home PNG on any failure — /og/* must
+ *                      never return a non-image to a crawler.
  *
  * KV key schema:
- *   og:v1:home              → home card PNG
- *   og:v1:r:{slug}:{v}      → place card PNG, v = updated_at unix timestamp
+ *   og:v1:r:{slug}:{v}  → place card PNG, v = updated_at unix timestamp
  *
  * URL schema:
- *   GET /og/home            → home card PNG (served fresh or from KV)
+ *   GET /og/home            → static committed home PNG (public/og-home.png)
  *   GET /og/r/:slug?v=:ts   → place card PNG, version-keyed by updated_at
  *   GET /og-render/home     → HTML render page (for puppeteer + direct preview)
  *   GET /og-render/r/:slug  → HTML render page (queries D1 for rec data)
@@ -33,6 +34,73 @@ import { renderHomeCard, renderPlaceCard } from './og-render'
 
 const SITE_ORIGIN = 'https://patrickslist.blog'
 const KV_OG_TTL_S = 30 * 24 * 3600 // 30 days
+// Committed static home card — served for /og/home and as fallback for any
+// failed Browser Rendering request. /og/* must always return image/png.
+const STATIC_HOME_OG_URL = `${SITE_ORIGIN}/og-home.png`
+
+/**
+ * Fetch the committed static home OG PNG.
+ *
+ * Priority:
+ *   1. env.ASSETS.fetch (CF Workers Assets binding — most reliable for internal
+ *      subrequests; avoids the Worker re-routing the HTTP request to itself).
+ *   2. fetch() HTTP subrequest — fallback when ASSETS binding absent.
+ *   3. 1×1 transparent PNG — absolute last resort so the response is always
+ *      image/png and /og/* never returns a non-image.
+ */
+async function fetchStaticHomePng(env?: Env): Promise<Response> {
+  // 1. CF Workers Assets binding
+  if (env?.ASSETS) {
+    try {
+      const r = await env.ASSETS.fetch(new Request(STATIC_HOME_OG_URL))
+      if (r.ok) {
+        const data = await r.arrayBuffer()
+        return new Response(data, {
+          headers: {
+            'Content-Type':  'image/png',
+            'Cache-Control': `public, max-age=${KV_OG_TTL_S}, s-maxage=${KV_OG_TTL_S}`,
+            'X-OG-Cache':    'STATIC',
+          },
+        })
+      }
+    } catch (err) {
+      console.error('[og-handler] ASSETS.fetch failed:', err)
+    }
+  }
+
+  // 2. HTTP subrequest
+  try {
+    const r = await fetch(STATIC_HOME_OG_URL)
+    if (r.ok) {
+      const data = await r.arrayBuffer()
+      return new Response(data, {
+        headers: {
+          'Content-Type':  'image/png',
+          'Cache-Control': `public, max-age=${KV_OG_TTL_S}, s-maxage=${KV_OG_TTL_S}`,
+          'X-OG-Cache':    'STATIC',
+        },
+      })
+    }
+  } catch (err) {
+    console.error('[og-handler] fetchStaticHomePng HTTP subrequest failed:', err)
+  }
+
+  // 3. Last resort: 1×1 transparent PNG so /og/* always returns image/png.
+  const TINY_PNG = new Uint8Array([
+    0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00,0x00,0x00,0x0d,0x49,0x48,0x44,0x52,
+    0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x01,0x08,0x02,0x00,0x00,0x00,0x90,0x77,0x53,
+    0xde,0x00,0x00,0x00,0x0c,0x49,0x44,0x41,0x54,0x08,0xd7,0x63,0xf8,0xcf,0xc0,0x00,
+    0x00,0x00,0x02,0x00,0x01,0xe2,0x21,0xbc,0x33,0x00,0x00,0x00,0x00,0x49,0x45,0x4e,
+    0x44,0xae,0x42,0x60,0x82,
+  ])
+  return new Response(TINY_PNG, {
+    headers: {
+      'Content-Type':  'image/png',
+      'Cache-Control': 'no-cache',
+      'X-OG-Cache':    'FALLBACK',
+    },
+  })
+}
 
 // ── Render page handler ──────────────────────────────────────────────────────
 
@@ -75,22 +143,22 @@ export async function handleOgImage(
 ): Promise<Response> {
   const path = url.pathname // /og/home or /og/r/:slug
 
-  // Build the KV cache key and the render URL for this request.
-  let kvKey: string
-  let renderUrl: string
-
+  // /og/home — committed static asset, no Browser Rendering required.
+  // Home and about pages point their og:image at /og-home.png directly;
+  // this route exists for backward compat (old embeds).
   if (path === '/og/home') {
-    kvKey    = 'og:v1:home'
-    renderUrl = `${SITE_ORIGIN}/og-render/home`
-  } else {
-    const slugMatch = path.match(/^\/og\/r\/([^/]+)$/)
-    if (!slugMatch) return new Response('Not found', { status: 404 })
-
-    const slug = slugMatch[1]
-    const v    = url.searchParams.get('v') ?? '0'
-    kvKey    = `og:v1:r:${slug}:${v}`
-    renderUrl = `${SITE_ORIGIN}/og-render/r/${slug}`
+    return fetchStaticHomePng(env)
   }
+
+  // /og/r/:slug — Browser Rendering pipeline with static-PNG fallback.
+  // /og/* must NEVER return a non-image to a crawler.
+  const slugMatch = path.match(/^\/og\/r\/([^/]+)$/)
+  if (!slugMatch) return fetchStaticHomePng(env)
+
+  const slug      = slugMatch[1]
+  const v         = url.searchParams.get('v') ?? '0'
+  const kvKey     = `og:v1:r:${slug}:${v}`
+  const renderUrl = `${SITE_ORIGIN}/og-render/r/${slug}`
 
   // 1. Cache hit — return PNG immediately.
   const cached = await env.KV.get(kvKey, 'arrayBuffer')
@@ -104,17 +172,13 @@ export async function handleOgImage(
     })
   }
 
-  // 2. No BROWSER binding — 503 with helpful instructions.
+  // 2. No BROWSER binding — fall back to static home PNG.
+  //    Wrangler binding key is "browser": { "binding": "BROWSER" } (not
+  //    "browser_rendering"). If the binding is absent the Worker skips rendering
+  //    and always returns a valid image.
   if (!env.BROWSER) {
-    return new Response(
-      'OG rendering not configured: missing BROWSER binding.\n' +
-      'Enable Cloudflare Browser Rendering for the patrickslist-blog worker in\n' +
-      'the Cloudflare dashboard (Workers & Pages → patrickslist-blog → Settings → Bindings).',
-      {
-        status:  503,
-        headers: { 'Content-Type': 'text/plain' },
-      },
-    )
+    console.warn('[og-handler] BROWSER binding not configured — serving static home PNG fallback')
+    return fetchStaticHomePng(env)
   }
 
   // 3. Render via Browser Rendering, store in KV.
@@ -131,12 +195,7 @@ export async function handleOgImage(
     }
   } catch (err) {
     console.error('[og-handler] render failed:', err)
-    // Fallback: serve static home card as a 1x1 PNG redirect isn't feasible;
-    // return 503 so crawlers retry later.
-    return new Response('OG render failed; try again later.', {
-      status:  503,
-      headers: { 'Content-Type': 'text/plain' },
-    })
+    return fetchStaticHomePng(env)
   }
 
   // Store in KV (non-blocking — waitUntil so the response can return quickly).

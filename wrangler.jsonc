@@ -24,8 +24,14 @@
       "preview_id": "883f310651e145c6be79b55defb8acc2"
     }
   ],
-  "browser_rendering": {
+  "browser": {
     "binding": "BROWSER"
+  },
+  // CF Workers Assets binding — lets the Worker serve files from public/ directly
+  // (e.g. for internal subrequests; external requests are served by CF edge before
+  // the Worker runs). Used by og-handler's static-PNG fallback.
+  "assets": {
+    "binding": "ASSETS"
   },
   "placement": {
     "mode": "smart"
