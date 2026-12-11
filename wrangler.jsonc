@@ -24,6 +24,9 @@
       "preview_id": "883f310651e145c6be79b55defb8acc2"
     }
   ],
+  "browser_rendering": {
+    "binding": "BROWSER"
+  },
   "placement": {
     "mode": "smart"
   },

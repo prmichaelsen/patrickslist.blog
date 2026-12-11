@@ -7,7 +7,7 @@ import {
   createRootRoute,
 } from '@tanstack/react-router'
 import appCss from '~/index.css?url'
-import { seo } from '~/utils/seo'
+import { seo, SITE_ORIGIN } from '~/utils/seo'
 import { Chat } from '~/components/Chat'
 
 export const Route = createRootRoute({
@@ -18,7 +18,12 @@ export const Route = createRootRoute({
       // viewport instead of overlaying the keyboard, so position:fixed
       // elements (the modal) track the visual viewport correctly.
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-      ...seo({ title: "Patrick's List — Tempe, AZ" }),
+      ...seo({
+        title:    "Patrick's List — Tempe, AZ",
+        image:    `${SITE_ORIGIN}/og/home?v=1`,
+        imageAlt: "Patrick's List — places near Priest & University, Tempe AZ",
+        url:      `${SITE_ORIGIN}/`,
+      }),
     ],
     links: [
       { rel: 'stylesheet', href: appCss },

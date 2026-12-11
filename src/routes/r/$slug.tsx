@@ -6,6 +6,7 @@ import { Layout } from '~/components/Layout'
 import { seo, SITE_ORIGIN } from '~/utils/seo'
 import { getRecBySlugFn } from '~/utils/serverFns'
 
+// updated_at is a unix timestamp (seconds); used as OG image version key.
 type DetailLoaderData = { rec: Recommendation; mapsKey: string | null }
 
 export const Route = createFileRoute('/r/$slug')({
@@ -13,18 +14,28 @@ export const Route = createFileRoute('/r/$slug')({
     loaderData,
     params,
   }: {
-    loaderData?: { rec?: { name?: string; excerpt?: string | null } | null }
+    loaderData?: { rec?: Recommendation | null } | null
     params: { slug: string }
   }) => {
     const url = `${SITE_ORIGIN}/r/${params.slug}`
-    return loaderData?.rec?.name
-      ? {
-          meta:  seo({ title: `${loaderData.rec.name} — Patrick's List`, description: loaderData.rec.excerpt ?? undefined, url, type: 'website' }),
-          links: [{ rel: 'canonical', href: url }],
-        }
-      : {
-          meta:  seo({ title: "Not found — Patrick's List" }),
-        }
+    if (loaderData?.rec?.name) {
+      const rec      = loaderData.rec as Recommendation
+      const ogImage  = `${SITE_ORIGIN}/og/r/${params.slug}?v=${rec.updated_at}`
+      return {
+        meta: seo({
+          title:    `${rec.name} — Patrick's List`,
+          description: rec.excerpt ?? undefined,
+          url,
+          type:     'website',
+          image:    ogImage,
+          imageAlt: rec.name,
+        }),
+        links: [{ rel: 'canonical', href: url }],
+      }
+    }
+    return {
+      meta: seo({ title: "Not found — Patrick's List" }),
+    }
   },
   loader: async ({ params }): Promise<DetailLoaderData> => {
     const result = await getRecBySlugFn({ data: { slug: params.slug } })

@@ -4,6 +4,7 @@
 
 import serverEntry from '@tanstack/react-start/server-entry'
 import { handleApi } from './api-handler'
+import { handleOgImage, handleOgRenderPage, handleOgRegen } from './og-handler'
 
 declare global {
   // Module-scope env set before each request so server functions can read it.
@@ -96,7 +97,21 @@ export default {
 
     // /api/* routes handled directly (no TanStack Start overhead for data routes)
     if (url.pathname.startsWith('/api/')) {
+      // Admin force-regen endpoint for OG images
+      if (url.pathname === '/api/admin/og-regen' && request.method === 'POST') {
+        return handleOgRegen(request, env)
+      }
       return handleApi(request, url, env, ctx)
+    }
+
+    // /og-render/* — standalone HTML pages screenshotted by Browser Rendering
+    if (url.pathname.startsWith('/og-render/')) {
+      return handleOgRenderPage(url, env)
+    }
+
+    // /og/* — OG image endpoint (Browser Rendering + KV cache)
+    if (url.pathname.startsWith('/og/')) {
+      return handleOgImage(request, url, env, ctx)
     }
 
     // /sitemap.xml — dynamic sitemap from D1
