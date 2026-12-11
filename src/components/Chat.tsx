@@ -24,6 +24,7 @@ import React, {
 import { MessageCircle, ChevronRight, ChevronDown, X, Send, Beer, Music, Mountain } from 'lucide-react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { Modal } from './Modal'
+import { sanitizeStoredMessage, buildHistoryForSend } from '~/utils/chat-history'
 import type { Recommendation } from '~/utils/types'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -99,7 +100,11 @@ const STORAGE_SESSION  = 'pl_session_v2'
 function loadMessages(): Message[] {
   try {
     const raw = localStorage.getItem(STORAGE_MESSAGES)
-    return raw ? (JSON.parse(raw) as Message[]) : []
+    const msgs = raw ? (JSON.parse(raw) as Message[]) : []
+    // Sanitize assistant messages that may have stored raw gateway JSON as text
+    // (messages stored before commit ee917ca). sanitizeStoredMessage extracts
+    // the "text" value from JSON-formatted bubbles so the user never sees raw JSON.
+    return msgs.map(m => sanitizeStoredMessage(m) as Message)
   } catch {
     return []
   }
@@ -810,6 +815,11 @@ export function Chat() {
     setLoading(true)
 
     try {
+      // Build prior conversation turns so the model can answer follow-up
+      // questions ("can you repeat that?", "which of those is closest?", etc.).
+      // Uses the messages state before the new user message was appended.
+      const history = buildHistoryForSend(messages)
+
       const res = await fetch('/api/chat', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -817,6 +827,7 @@ export function Chat() {
           message:          text,
           session_id:       sessionId,
           is_first_message: messages.length === 0,
+          history,
         }),
       })
       const data = await res.json() as {

@@ -3,6 +3,8 @@
 
 import { listRecommendations, getRecommendation, categoryCounts, listAllForChat } from './utils/db'
 import { parseChatResponse } from './utils/parse-chat-response'
+import { sanitizeHistory } from './utils/chat-history'
+import type { HistoryTurn } from './utils/chat-history'
 
 const GATEWAY_BASE = 'https://gateway.reflecttech.ai'
 const AI_MODEL = 'claude-haiku-5-5'
@@ -159,6 +161,7 @@ async function handleChat(
     session_id?: string
     turnstile_token?: string
     is_first_message?: boolean
+    history?: unknown
   }
   try {
     body = await request.json()
@@ -249,10 +252,15 @@ Rules:
 - Never invent slugs or place names.
 - If nothing on the list fits, say so in the text field and return "refs":[].`
 
+  // Sanitize client-sent conversation history (caps at HISTORY_CAP, enforces
+  // alternation, strips invalid content). The client sends plain text turns;
+  // we pass them to the gateway as prior context so follow-up questions work.
+  const prior = sanitizeHistory(body.history)
+
   // Call the gateway (Haiku 5.5) via shared helper
   let gatewayResult: GatewayResult
   try {
-    gatewayResult = await callGateway(env.GATEWAY_TOKEN, systemPrompt, message, 1500)
+    gatewayResult = await callGateway(env.GATEWAY_TOKEN, systemPrompt, message, 1500, prior)
   } catch (fetchErr) {
     console.error('[chat] gateway call failed:', fetchErr)
     return json({ error: 'Chat temporarily unavailable. Try again shortly.', retry: true }, 503)
@@ -328,13 +336,20 @@ interface GatewayResult {
  * Call the AI gateway with the given system prompt + user message.
  * Returns the raw text block + token counts + cost.
  * Throws on network or non-OK HTTP errors (caller handles capped/unavailable).
+ *
+ * @param prior - optional sanitized prior conversation turns (multi-turn context)
  */
 async function callGateway(
   gatewayToken: string,
   systemPrompt: string,
   userMessage:  string,
   maxTokens = 512,
+  prior: HistoryTurn[] = [],
 ): Promise<GatewayResult> {
+  const messages = [
+    ...prior.map(t => ({ role: t.role, content: t.content })),
+    { role: 'user' as const, content: userMessage },
+  ]
   const res = await fetch(`${GATEWAY_BASE}/v1/messages`, {
     method: 'POST',
     headers: {
@@ -346,7 +361,7 @@ async function callGateway(
       model:      AI_MODEL,
       max_tokens: maxTokens,
       system:     systemPrompt,
-      messages:   [{ role: 'user', content: userMessage }],
+      messages,
     }),
   })
 
