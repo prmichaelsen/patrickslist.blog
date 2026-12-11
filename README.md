@@ -45,3 +45,57 @@ get the cached PNG after the first render — no per-request puppeteer cost.
 **Pricing (2026-12-11):** Cloudflare Browser Rendering free tier is 10 hr/month
 on Workers Paid plan. At ~40 places × 1 initial render + occasional
 edits ≈ under 50 renders/month, well within free tier.
+
+## Place audit + weekly checker
+
+The `place_audit` table (migration 0008) records every change to a
+recommendation made by the weekly place checker. It is append-only —
+never delete rows.
+
+Columns: `id` (ULID-like), `place` (slug), `field`
+(`external_url` | `hours_json` | `closure_flag`), `old`, `new`,
+`source_url`, `source_excerpt`, `fetched_at`, `written_by`,
+`created_at`.
+
+`scripts/places-check.mjs` is the **only write path** for the checker.
+It updates D1 and writes the audit row in the same statement batch.
+
+**Prerequisites:** `wrangler` on `PATH`; Cloudflare credentials in env
+(`CLOUDFLARE_API_KEY` + `CLOUDFLARE_EMAIL`) or via `wrangler login`.
+
+**List published places:**
+```bash
+# Remote
+node scripts/places-check.mjs list
+
+# Local dev DB
+node scripts/places-check.mjs list --local
+```
+
+**Update a website link:**
+```bash
+node scripts/places-check.mjs set-link <slug> <new-url> \
+  --source-url <page-you-fetched> \
+  --source-excerpt "New domain shown on their About page" \
+  [--local]
+```
+
+**Update hours:**
+```bash
+node scripts/places-check.mjs set-hours <slug> \
+  '{"mon":"7am-9pm","tue":"7am-9pm","wed":"7am-9pm","thu":"7am-9pm","fri":"7am-9pm","sat":"8am-9pm","sun":"8am-9pm"}' \
+  --source-url <place-website> \
+  --source-excerpt "Hours as listed on their Contact page" \
+  [--local]
+```
+
+**Flag a possible closure (no data change, audit only):**
+```bash
+node scripts/places-check.mjs flag-closure <slug> \
+  --source-url <source-page> \
+  --source-excerpt "Marked permanently closed on Yelp as of 2026-12-11" \
+  [--local]
+```
+
+The weekly checker track (`patrickslist-validator`) calls these
+subcommands. It never runs raw SQL or deploys code.
