@@ -1,0 +1,127 @@
+/**
+ * POST /api/search-ai handler — AI-enhanced search endpoint.
+ */
+
+import { listAllForChat } from '~/utils/db'
+import { callGateway } from './gateway'
+import { getMonthlyCost, addMonthlyCost } from './kv-session'
+import { DEFAULT_MONTHLY_CAP, KV_SEARCH_PREFIX, KV_SEARCH_TTL_S } from './constants'
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+interface AiSearchRec {
+  slug:   string
+  name:   string
+  reason: string
+}
+
+export async function handleSearchAi(
+  request: Request,
+  env:     Env,
+): Promise<Response> {
+  if (!env.GATEWAY_TOKEN || env.CHAT_ENABLED !== '1') {
+    return json({ error: 'Enhanced search is not yet available.', capped: false }, 503)
+  }
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+
+  let body: { query?: string }
+  try { body = await request.json() } catch { return json({ error: 'Invalid JSON' }, 400) }
+
+  const rawQuery = (body.query ?? '').trim()
+  if (!rawQuery || rawQuery.length < 3 || rawQuery.length > 200) {
+    return json({ recs: [], cached: false })
+  }
+
+  // Normalize: lowercase, collapse whitespace
+  const norm     = rawQuery.toLowerCase().replace(/\s+/g, ' ')
+  const cacheKey = `${KV_SEARCH_PREFIX}${norm}`
+
+  // Check KV cache first (24h TTL)
+  const cached = await env.KV.get(cacheKey)
+  if (cached) {
+    try {
+      const recs = JSON.parse(cached) as AiSearchRec[]
+      return json({ recs, cached: true })
+    } catch { /* ignore malformed cache */ }
+  }
+
+  // Monthly cap check (shared with chat)
+  const monthlyCapUsd = parseFloat(env.MONTHLY_SPEND_CAP_USD ?? String(DEFAULT_MONTHLY_CAP))
+  const monthlyCost   = await getMonthlyCost(env.KV)
+  if (monthlyCost >= monthlyCapUsd) return json({ recs: [], cached: false, capped: true })
+
+  const recs = await listAllForChat(env.DB)
+  const listContext = recs.map(r =>
+    `Slug: ${r.slug} | ${r.category.toUpperCase()} | ${r.name}` +
+    (r.address ? ` — ${r.address}` : '') +
+    (r.excerpt  ? ` | ${r.excerpt}` : '') +
+    (r.tags?.length ? ` | Tags: ${r.tags.join(', ')}` : '') +
+    (r.body_md  ? `\n  Notes: ${r.body_md.slice(0, 200)}` : ''),
+  ).join('\n')
+
+  const systemPrompt = `You are a smart search engine for Patrick's neighborhood recommendations near Priest & University, Tempe AZ.
+
+Given a search query, return the most relevant recommendations from the list below. Each entry has a slug, category, name, optional address/excerpt, tags, and notes.
+
+RECOMMENDATIONS:
+${listContext}
+
+Return valid JSON only — no markdown, no prose outside the JSON:
+{"recs":[{"slug":"<exact-slug>","name":"<exact-name>","reason":"<one sentence why this matches the query>"}]}
+
+Rules:
+- Return up to 5 recs, ranked best-first.
+- Include loosely-related matches with an honest reason (e.g. "a laid-back neighborhood bar, closest thing to a dive here").
+- Return empty recs ("recs":[]) only when nothing is even loosely relevant.
+- Slugs and names must be exact from the list above.
+- One-line reason: concrete and specific, like "Great place to study with wifi" or "Live music most nights".`
+
+  let result: Awaited<ReturnType<typeof callGateway>>
+  try {
+    result = await callGateway(env.GATEWAY_TOKEN, systemPrompt, `Search query: "${norm}"`, 1500)
+  } catch (e) {
+    console.error('[search-ai] gateway error:', e)
+    return json({ recs: [], cached: false, error: 'unavailable' }, 503)
+  }
+
+  if (result.stopReason === 'max_tokens') {
+    console.warn('[search-ai] hit max_tokens — response may be truncated; returning empty')
+    return json({ recs: [], cached: false, error: 'truncated' }, 503)
+  }
+
+  await addMonthlyCost(env.KV, result.costUsd)
+  console.log(JSON.stringify({
+    event: 'search_ai', query: norm,
+    input_tokens: result.inputTokens, output_tokens: result.outputTokens,
+    cost_usd: result.costUsd, stop_reason: result.stopReason,
+    monthly_total: monthlyCost + result.costUsd,
+  }))
+
+  let aiRecs: AiSearchRec[] = []
+  let parsedOk = false
+  try {
+    const raw     = result.text.trim()
+    const cleaned = raw.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '').trim()
+    const parsed  = JSON.parse(cleaned) as { recs?: unknown }
+    const validSlugs = new Set(recs.map(r => r.slug))
+    if (Array.isArray(parsed.recs)) {
+      aiRecs = (parsed.recs as AiSearchRec[]).filter(r =>
+        r && typeof r.slug === 'string' && typeof r.name === 'string' &&
+        typeof r.reason === 'string' && validSlugs.has(r.slug),
+      ).slice(0, 5)
+      parsedOk = true
+    }
+  } catch { /* non-JSON — do NOT cache the failure */ }
+
+  // Cache ONLY when parse succeeded (genuine empty "nothing matches" is fine to cache)
+  if (parsedOk) {
+    await env.KV.put(cacheKey, JSON.stringify(aiRecs), { expirationTtl: KV_SEARCH_TTL_S })
+  }
+
+  return json({ recs: aiRecs, cached: false })
+}
