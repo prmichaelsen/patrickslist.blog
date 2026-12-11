@@ -14,7 +14,8 @@
  *                      never return a non-image to a crawler.
  *
  * KV key schema:
- *   og:v1:r:{slug}:{v}  → place card PNG, v = updated_at unix timestamp
+ *   og:v2:r:{slug}:{v}  → place card PNG, v = updated_at unix timestamp
+ *   (bumped v1→v2 on 2026-12-11 to bust stale no-excerpt cards with tag-stretch bug)
  *
  * URL schema:
  *   GET /og/home            → static committed home PNG (public/og-home.png)
@@ -157,7 +158,7 @@ export async function handleOgImage(
 
   const slug      = slugMatch[1]
   const v         = url.searchParams.get('v') ?? '0'
-  const kvKey     = `og:v1:r:${slug}:${v}`
+  const kvKey     = `og:v2:r:${slug}:${v}`
   const renderUrl = `${SITE_ORIGIN}/og-render/r/${slug}`
 
   // 1. Cache hit — return PNG immediately.

@@ -76,6 +76,7 @@ const PLACE_A_CSS = `
 #place-card .url{right:50px;bottom:34px;transform:rotate(-2deg);font-size:22px}
 /* place-a2: no excerpt, name larger */
 #place-card.no-excerpt .card{display:flex;flex-direction:column}
+#place-card.no-excerpt .cat{align-self:flex-start}
 #place-card.no-excerpt h2{font-size:124px;line-height:.95;margin:22px 0 auto;
   padding-bottom:28px}
 `

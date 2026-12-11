@@ -114,6 +114,12 @@ describe('renderPlaceCard without excerpt', () => {
     // The only <p> tags would be from excerpt — confirm none present
     expect(bodyHtml).not.toContain('<p>')
   })
+
+  it('no-excerpt CSS includes align-self:flex-start on .cat (fixes tag-stretch bug)', () => {
+    const html = renderPlaceCard(data)
+    // The fix: when the card is a flex column (no-excerpt), .cat must not stretch.
+    expect(html).toContain('align-self:flex-start')
+  })
 })
 
 // ── seo() og:image plumbing ─────────────────────────────────────────────────
