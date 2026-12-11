@@ -47,21 +47,14 @@ interface FuseDoc {
   address: string
 }
 
-/**
- * Run multiple Fuse searches — one for the full original query (typo-tolerant
- * name matching) and one per expanded term of each word (synonym tag matching).
- * Union results by best score so "dive" finds recs tagged "neighborhood-bar".
- */
 function searchRecs(fuse: Fuse<FuseDoc>, query: string, recs: Recommendation[]): Recommendation[] {
   if (!query.trim()) return recs
-
-  const terms = new Set<string>([query]) // original full query first
+  const terms = new Set<string>([query])
   for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
     terms.add(word)
     for (const t of expandTerm(word)) terms.add(t)
   }
-
-  const scores = new Map<string, number>() // id → best score (lower = better)
+  const scores = new Map<string, number>()
   for (const term of terms) {
     for (const hit of fuse.search(term)) {
       const s = hit.score ?? 1
@@ -69,7 +62,6 @@ function searchRecs(fuse: Fuse<FuseDoc>, query: string, recs: Recommendation[]):
       if (prev === undefined || s < prev) scores.set(hit.item.id, s)
     }
   }
-
   return Array.from(scores.entries())
     .sort((a, b) => a[1] - b[1])
     .map(([id]) => recs.find(r => r.id === id)!)
@@ -86,7 +78,6 @@ function buildFuseIndex(recs: Recommendation[]): Fuse<FuseDoc> {
     body_md:  r.body_md ?? '',
     address:  r.address ?? '',
   }))
-
   return new Fuse(docs, {
     includeScore: true,
     threshold:    0.35,
@@ -104,14 +95,12 @@ function buildFuseIndex(recs: Recommendation[]): Fuse<FuseDoc> {
 
 // ── AI search hook ────────────────────────────────────────────────────────────
 
-/** Session-level in-memory cache: normalizedQuery → AiRec[] */
 const aiCache = new Map<string, AiRec[]>()
 
 function normalizeQuery(q: string): string {
   return q.toLowerCase().trim().replace(/\s+/g, ' ')
 }
 
-/** Returns true when the badge slot should be shown (query qualifies). */
 function queryQualifies(q: string): boolean {
   return q.trim().length >= 3
 }
@@ -119,33 +108,24 @@ function queryQualifies(q: string): boolean {
 function useAiSearch(query: string) {
   const [state,   setState]   = useState<AiBadgeState>('idle')
   const [aiRecs,  setAiRecs]  = useState<AiRec[]>([])
-  // showingQuery tracks which normalized query the user clicked "Show" for
   const [showingQuery, setShowingQuery] = useState<string | null>(null)
 
-  // showing = user has clicked Show AND the query hasn't changed
   const norm    = normalizeQuery(query)
   const showing = showingQuery === norm && state === 'results' && aiRecs.length > 0
 
-  // Fire AI search after 1s debounce for qualifying queries.
-  // State updates inside timers (async paths) are always fine.
   useEffect(() => {
     if (!queryQualifies(query)) {
       setState('idle') // eslint-disable-line react-hooks/set-state-in-effect
       setAiRecs([])
       return
     }
-
     const n = normalizeQuery(query)
-
-    // Cache hit: show immediately (no debounce needed)
     if (aiCache.has(n)) {
       const cached = aiCache.get(n)!
       setAiRecs(cached)
       setState(cached.length > 0 ? 'results' : 'empty')
       return
     }
-
-    // Two-timer: 50ms → show loading (reserves badge slot), 1s → fetch
     const loadingTimer = setTimeout(() => setState('loading'), 50)
     const timer = setTimeout(async () => {
       clearTimeout(loadingTimer)
@@ -174,7 +154,6 @@ function useAiSearch(query: string) {
         setState('error')
       }
     }, 1000)
-
     return () => { clearTimeout(loadingTimer); clearTimeout(timer) }
   }, [query])
 
@@ -199,8 +178,6 @@ function AiBadgeRow({
   onShow:  () => void
   query:   string
 }) {
-  // The row is always rendered when query qualifies; height collapses to 0
-  // only when query is empty (< 3 chars), animated over 150ms.
   const qualifies = queryQualifies(query)
   const opacity   = qualifies ? 1 : 0
 
@@ -209,88 +186,40 @@ function AiBadgeRow({
       data-testid="ai-badge-row"
       aria-live="polite"
       style={{
-        maxHeight:    qualifies ? '80px' : '0px',
+        maxHeight:  qualifies ? '80px' : '0px',
         opacity,
-        overflow:     'hidden',
-        transition:   'max-height 150ms ease, opacity 150ms ease',
-        marginBottom: qualifies ? '12px' : '0px',
+        overflow:   'hidden',
+        transition: 'max-height 150ms ease, opacity 150ms ease',
       }}
     >
       {qualifies && (
-        <div style={{
-          display:      'flex',
-          alignItems:   'center',
-          gap:          '8px',
-          padding:      '8px 12px',
-          borderRadius: '8px',
-          border:       '1px solid var(--line)',
-          background:   'var(--surface)',
-          minHeight:    '40px',
-        }}>
+        <div className="ai-badge-row-inner">
           {state === 'loading' && (
             <>
               <Loader
                 size={15}
-                style={{
-                  color:     'var(--muted)',
-                  flexShrink: 0,
-                  animation: 'spin 1s linear infinite',
-                }}
+                style={{ color: 'var(--muted)', flexShrink: 0, animation: 'spin 1s linear infinite' }}
               />
-              <span style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>
+              <span style={{ color: 'var(--muted)', fontFamily: 'var(--font-sans)', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 Finding the best recommendations…
               </span>
               <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
             </>
           )}
-          {state === 'results' && !showing && (
-            <button
-              onClick={onShow}
-              style={{
-                display:     'flex',
-                alignItems:  'center',
-                gap:         '6px',
-                background:  'none',
-                border:      'none',
-                cursor:      'pointer',
-                color:       'var(--balance)',
-                fontSize:    '0.85rem',
-                fontWeight:  500,
-                padding:     0,
-              }}
-            >
+          {state === 'results' && (
+            <button className="ai-badge-btn" onClick={onShow}>
               <SparklesIcon size={15} />
-              Show enhanced search results
-            </button>
-          )}
-          {state === 'results' && showing && (
-            <button
-              onClick={onShow}
-              style={{
-                display:     'flex',
-                alignItems:  'center',
-                gap:         '6px',
-                background:  'none',
-                border:      'none',
-                cursor:      'pointer',
-                color:       'var(--balance)',
-                fontSize:    '0.85rem',
-                fontWeight:  500,
-                padding:     0,
-              }}
-            >
-              <SparklesIcon size={15} />
-              Show standard results
+              {showing ? 'Standard results' : 'Enhanced results'}
             </button>
           )}
           {state === 'empty' && (
-            <span style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>
-              No enhanced search results found
+            <span style={{ color: 'var(--muted)', fontFamily: 'var(--font-sans)', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              No enhanced results found
             </span>
           )}
           {state === 'error' && (
-            <span style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>
-              Enhanced search unavailable right now
+            <span style={{ color: 'var(--muted)', fontFamily: 'var(--font-sans)', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Enhanced search unavailable
             </span>
           )}
         </div>
@@ -307,99 +236,125 @@ function HomePage() {
   const [q,        setQ]        = useState('')
   const [category, setCategory] = useState('')
 
-  // Fuse index — built once (recs are static after SSR)
   const fuse = useMemo(() => buildFuseIndex(recs), [recs])
-
-  // AI badge
   const { state: aiState, aiRecs, showing: aiShowing, setShowing: setAiShowing } = useAiSearch(q)
 
-  // Fuse search + category filter
   const filtered: Recommendation[] = useMemo(() => {
-    // Filter by category first (applies regardless of search)
-    const catFiltered = category
-      ? recs.filter(r => r.category === category)
-      : recs
-
+    const catFiltered = category ? recs.filter(r => r.category === category) : recs
     if (!q.trim()) return catFiltered
-
-    // Multi-search: original query + each expanded term → union by best score
     const hits = searchRecs(fuse, q, recs)
     return hits.filter(r => !category || r.category === category)
   }, [q, category, recs, fuse])
 
-  // AI-enhanced results list (filtered by category too)
   const aiFiltered: Recommendation[] = React.useMemo(() => {
     if (!aiShowing || aiRecs.length === 0) return []
     const slugSet = new Set(aiRecs.map(a => a.slug))
     return recs.filter(r => slugSet.has(r.slug) && (!category || r.category === category))
   }, [aiShowing, aiRecs, recs, category])
 
-  // The displayed list depends on whether the user is viewing AI or standard results
   const displayList = aiShowing && aiRecs.length > 0 ? aiFiltered : filtered
   const aiReasonMap = new Map(aiRecs.map(a => [a.slug, a.reason]))
 
   return (
     <Layout>
-      {/* Search */}
-      <div style={{ marginBottom: '12px' }}>
-        <input
-          type="search"
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          placeholder="Search…"
-          aria-label="Search recommendations"
-          style={{
-            width:        '100%',
-            padding:      '10px 14px',
-            fontSize:     'max(16px, 1rem)',
-            border:       '1px solid var(--line)',
-            borderRadius: '8px',
-            background:   'var(--surface)',
-            color:        'var(--ink)',
-          }}
-        />
-      </div>
+      {/* ── Hero ────────────────────────────────────────────────────────── */}
+      <section style={{ position: 'relative', padding: '24px 0 36px' }}>
+        <div className="halftone-circle" aria-hidden="true" />
+        <h1 style={{
+          fontFamily:    'var(--font-display)',
+          fontWeight:    400,
+          fontSize:      'clamp(64px, 19vw, 190px)',
+          lineHeight:    0.86,
+          margin:        0,
+          transform:     'rotate(-3deg)',
+          letterSpacing: '-0.01em',
+          position:      'relative',
+          zIndex:        1,
+        }}>
+          Patrick's<br />
+          <span style={{
+            display:    'inline-block',
+            background: 'var(--fluo)',
+            padding:    '0 0.12em',
+            marginLeft: '0.3em',
+            transform:  'rotate(2deg)',
+            boxShadow:  '5px 5px 0 var(--ink)',
+          }}>
+            List
+          </span>
+        </h1>
+        <div style={{
+          display:     'inline-block',
+          marginTop:   '28px',
+          background:  'var(--ink)',
+          color:       'var(--paper)',
+          padding:     '10px 14px',
+          transform:   'rotate(1deg)',
+          fontFamily:  'var(--font-body)',
+          fontSize:    '17px',
+          maxWidth:    '30ch',
+          position:    'relative',
+          zIndex:      1,
+        }}>
+          Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.
+        </div>
+      </section>
 
-      {/* Category filters */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
-        <button
-          onClick={() => setCategory('')}
-          style={{
-            padding:     '5px 14px',
-            borderRadius:'99px',
-            border:      '1px solid',
-            borderColor: category === '' ? 'var(--balance)' : 'var(--line)',
-            background:  category === '' ? 'var(--balance)' : 'var(--surface)',
-            color:       category === '' ? '#fff' : 'var(--ink)',
-            fontSize:    '0.8rem',
-            fontWeight:  500,
-            cursor:      'pointer',
-          }}
-        >
-          All ({recs.length})
-        </button>
-        {cats.map(c => (
-          <button
-            key={c.category}
-            onClick={() => setCategory(category === c.category ? '' : c.category)}
-            style={{
-              padding:     '5px 14px',
-              borderRadius:'99px',
-              border:      '1px solid',
-              borderColor: category === c.category ? 'var(--balance)' : 'var(--line)',
-              background:  category === c.category ? 'var(--balance)' : 'var(--surface)',
-              color:       category === c.category ? '#fff' : 'var(--ink)',
-              fontSize:    '0.8rem',
-              fontWeight:  500,
-              cursor:      'pointer',
-            }}
+      {/* ── Controls: search + category filters ─────────────────────────── */}
+      <section style={{ display: 'grid', gap: '18px', margin: '8px 0 32px' }}>
+        {/* Search */}
+        <label className="zine-search">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            style={{ flexShrink: 0 }}
           >
-            {CATEGORY_LABELS[c.category] ?? c.category} ({c.count})
-          </button>
-        ))}
-      </div>
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="search"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            placeholder="search..."
+            aria-label="Search recommendations"
+            autoComplete="off"
+          />
+        </label>
 
-      {/* AI badge row — below category chips; always rendered when query qualifies; never jumps */}
+        {/* Category filters */}
+        <nav className="zine-filters" aria-label="Categories">
+          <button
+            type="button"
+            className="zine-filter-btn"
+            aria-pressed={category === ''}
+            onClick={() => setCategory('')}
+          >
+            All <span style={{ fontFamily: 'var(--font-body)', fontSize: '12px', marginLeft: '4px' }}>{recs.length}</span>
+          </button>
+          {cats.map(c => (
+            <button
+              key={c.category}
+              type="button"
+              className="zine-filter-btn"
+              aria-pressed={category === c.category}
+              onClick={() => setCategory(category === c.category ? '' : c.category)}
+            >
+              {CATEGORY_LABELS[c.category] ?? c.category}
+              <span style={{ fontFamily: 'var(--font-body)', fontSize: '12px', marginLeft: '4px' }}>{c.count}</span>
+            </button>
+          ))}
+        </nav>
+      </section>
+
+      {/* ── AI badge row ─────────────────────────────────────────────────── */}
       <AiBadgeRow
         state={aiState}
         showing={aiShowing}
@@ -407,28 +362,29 @@ function HomePage() {
         query={q}
       />
 
-      {/* Results */}
+      {/* ── Results grid ─────────────────────────────────────────────────── */}
       {displayList.length === 0 ? (
-        <p style={{ color: 'var(--muted)', textAlign: 'center', marginTop: '40px' }}>
-          No results{q ? ` for "${q}"` : ''}.
+        <p className="zine-empty">
+          No places match{q ? ` "${q}"` : ''}.
         </p>
       ) : (
         <div
           data-testid="results-list"
-          style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
+          className="rec-card-grid"
         >
           {displayList.map(rec => (
-            <div key={rec.id}>
+            <div key={rec.id} className="card-wrapper">
               <RecCard rec={rec} />
               {aiShowing && aiReasonMap.has(rec.slug) && (
-                <div style={{
-                  margin:       '4px 0 0 4px',
-                  fontSize:     '0.8rem',
-                  color:        'var(--muted)',
-                  fontStyle:    'italic',
+                <p style={{
+                  margin:     '8px 0 0 4px',
+                  fontSize:   '0.78rem',
+                  color:      'var(--muted)',
+                  fontStyle:  'italic',
+                  fontFamily: 'var(--font-body)',
                 }}>
                   {aiReasonMap.get(rec.slug)}
-                </div>
+                </p>
               )}
             </div>
           ))}

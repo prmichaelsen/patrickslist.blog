@@ -5,47 +5,63 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
       <header style={{
-        background: 'var(--surface)',
-        borderBottom: '1px solid var(--line)',
-        position: 'sticky',
-        top: 0,
-        zIndex: 10,
+        borderBottom: '2px solid var(--ink)',
+        position:     'sticky',
+        top:          0,
+        zIndex:       10,
+        background:   'var(--paper)',
+        backgroundImage: 'inherit',
       }}>
         <div style={{
-          maxWidth: '720px',
-          margin: '0 auto',
-          padding: '0 16px',
-          height: 'var(--pl-header-h, 52px)',
-          display: 'flex',
-          alignItems: 'center',
+          maxWidth:       '1180px',
+          margin:         '0 auto',
+          padding:        '0 18px',
+          height:         'var(--pl-header-h, 56px)',
+          display:        'flex',
+          alignItems:     'center',
           justifyContent: 'space-between',
         }}>
+          {/* Logo — small-caps Archivo Black block label */}
           <Link to="/" style={{ textDecoration: 'none' }}>
             <span style={{
-              fontSize: '1.1rem',
-              fontWeight: 700,
-              color: 'var(--ink)',
-              letterSpacing: '-0.01em',
+              fontFamily:    'var(--font-sans)',
+              fontSize:      '13px',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              background:    'var(--ink)',
+              color:         'var(--paper)',
+              padding:       '3px 8px',
             }}>
               Patrick's List
             </span>
           </Link>
-          <nav style={{ display: 'flex', gap: '16px', fontSize: '0.875rem' }}>
-            <Link
-              to="/about"
-              style={{ color: 'var(--muted)', textDecoration: 'none' }}
-              activeProps={{ style: { color: 'var(--balance)' } }}
-            >
-              About
-            </Link>
-          </nav>
+
+          {/* About — Permanent Marker with fluo underline */}
+          <Link
+            to="/about"
+            style={{
+              fontFamily:    'var(--font-display)',
+              fontSize:      '20px',
+              textDecoration: 'none',
+              borderBottom:  '3px solid var(--fluo)',
+              lineHeight:    1.1,
+              color:         'var(--ink)',
+            }}
+          >
+            About
+          </Link>
         </div>
       </header>
 
-      <main style={{ flex: 1, maxWidth: '720px', margin: '0 auto', width: '100%', padding: '24px 16px' }}>
+      <main style={{
+        flex:      1,
+        maxWidth:  '1180px',
+        margin:    '0 auto',
+        width:     '100%',
+        padding:   '0 18px 120px',
+      }}>
         {children}
       </main>
-
     </div>
   )
 }
