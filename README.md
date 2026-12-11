@@ -99,3 +99,41 @@ node scripts/places-check.mjs flag-closure <slug> \
 
 The weekly checker track (`patrickslist-validator`) calls these
 subcommands. It never runs raw SQL or deploys code.
+
+## Code structure
+
+```
+src/
+  api/            per-route API handlers (chat.ts, search.ts)
+                  + shared helpers (gateway.ts, kv-session.ts, constants.ts)
+  api-handler.ts  thin dispatcher — imports from src/api/, delegates
+  components/     one React component per file (PascalCase.tsx)
+                  AiBadgeRow  — AI search badge row
+                  Chat        — floating / docked chat panel (Ask Pat)
+                  Composer    — chat message input + send button
+                  HomeHero    — large rotated heading on home page
+                  Layout      — page wrapper + header
+                  MessageList — chat message list with auto-scroll
+                  Modal       — generic overlay (mobile sheet / desktop modal)
+                  RecCard     — recommendation card
+                  RecDetail   — recommendation detail panel (used in chat)
+                  RecGrid     — results card grid
+                  SearchControls — search input + category filter buttons
+  lib/            pure client-side logic + React hooks
+                  chat-render.tsx   — text rendering helpers, example badges
+                  chat-storage.ts   — localStorage types, load/save helpers
+                  search.ts         — Fuse.js index builder + search runner
+                  useAiSearch.ts    — AI search hook (debounce, cache, state)
+                  useChatState.ts   — chat state hook (send, persist, new chat)
+  routes/         file-based routes — thin: loader, head/meta, component composition
+  utils/          shared server + edge helpers (db, seo, types, chat-history, …)
+  data/           static data (synonyms, seed content)
+  styles/         CSS (styles.css + component-area partials)
+```
+
+Rules:
+- Route files compose; they don't define. No icons, label maps, helpers, or
+  sub-components inside a route file.
+- One definition per thing — search before writing, extract on second use.
+- Files stay under ~250 lines (over 300 needs a reason).
+- Never rewrite a large file in one write call — extract piece by piece.
