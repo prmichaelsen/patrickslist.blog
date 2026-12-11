@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Patrick's List share images</title>
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Special+Elite&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+  :root{--paper:#f2f1ec;--ink:#0d0d0d;--fluo:#ff2f9a;
+    --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+  *{box-sizing:border-box}
+  body{margin:0;background:#888;display:grid;gap:40px;padding:40px;justify-content:center}
+  .og{width:1200px;height:630px;position:relative;overflow:hidden;background:var(--paper) var(--noise);color:var(--ink);font-family:"Special Elite",monospace}
+  .og.dark{background:var(--ink) var(--noise);color:var(--paper)}
+  .marker{font-family:"Permanent Marker",cursive;font-weight:400}
+  .blk{font-family:"Archivo Black",sans-serif;text-transform:uppercase}
+  .halftone{position:absolute;border-radius:50%;background-image:radial-gradient(var(--fluo) 32%,transparent 34%);background-size:14px 14px;
+    -webkit-mask-image:radial-gradient(circle,#000 30%,transparent 70%);mask-image:radial-gradient(circle,#000 30%,transparent 70%)}
+  .tape{position:absolute;width:170px;height:42px;background:rgba(222,214,180,.85);clip-path:polygon(3% 0,97% 6%,100% 50%,96% 100%,2% 94%,0 45%)}
+  .hl{display:inline-block;background:var(--fluo);color:var(--ink);padding:0 .12em;box-shadow:8px 8px 0 var(--ink)}
+  .url{position:absolute;font-family:"Archivo Black",sans-serif;font-size:26px;letter-spacing:.04em;background:var(--ink);color:var(--paper);padding:8px 16px}
+  .dark .url{background:var(--fluo);color:var(--ink)}
+  .pin{display:inline-flex;gap:12px;align-items:center}
+
+  /* Home A: big title, halftone, strip */
+  #home-a h1{position:absolute;left:70px;top:60px;margin:0;font-size:190px;line-height:.86;transform:rotate(-3deg)}
+  #home-a h1 .hl{margin-left:.3em;transform:rotate(2deg)}
+  #home-a .halftone{width:520px;height:520px;right:-60px;top:-80px}
+  #home-a .strip{position:absolute;left:90px;bottom:70px;background:var(--ink);color:var(--paper);font-size:30px;padding:16px 22px;max-width:30ch;transform:rotate(1deg)}
+  #home-a .url{right:60px;bottom:70px;transform:rotate(-2deg)}
+
+  /* Home B: cut-paper pile of names */
+  #home-b .title{position:absolute;left:60px;top:50px;font-size:120px;line-height:.9;transform:rotate(-2deg)}
+  #home-b .title .hl{box-shadow:6px 6px 0 var(--ink)}
+  #home-b .chip{position:absolute;font-size:30px;padding:10px 16px;border:3px solid var(--ink);background:#fff}
+  #home-b .chip.i{background:var(--ink);color:var(--paper)}
+  #home-b .chip.p{background:var(--fluo)}
+  #home-b .sub{position:absolute;left:70px;bottom:60px;font-size:28px;max-width:34ch}
+  #home-b .url{right:60px;bottom:56px}
+
+  /* Home C: dark, pink hero word */
+  #home-c .halftone{width:700px;height:700px;left:-200px;bottom:-300px}
+  #home-c h1{position:absolute;right:70px;top:80px;margin:0;font-size:150px;line-height:.9;text-align:right;transform:rotate(2deg)}
+  #home-c h1 .hl{box-shadow:8px 8px 0 var(--paper)}
+  #home-c .strip{position:absolute;right:80px;bottom:150px;font-size:30px;max-width:30ch;text-align:right}
+  #home-c .url{right:80px;bottom:70px;transform:rotate(-1deg)}
+
+  /* Place A: taped card on paper */
+  .card{position:absolute;background:#fff;border:3px solid var(--ink)}
+  #place-a .card{left:70px;top:70px;width:1060px;height:470px;transform:rotate(-1.4deg);padding:60px 64px}
+  #place-a .tape{top:-22px;left:445px;transform:rotate(-4deg)}
+  #place-a .cat{font-size:24px;background:var(--fluo);padding:4px 12px;display:inline-block;transform:rotate(-2deg)}
+  #place-a h2{font-size:104px;line-height:.95;margin:20px 0 22px}
+  #place-a p{font-size:34px;margin:0 0 24px;max-width:40ch;line-height:1.3}
+  #place-a .addr{font-size:26px;border-top:3px dashed var(--ink);padding-top:16px}
+  #place-a .url{right:50px;bottom:34px;transform:rotate(-2deg);font-size:22px}
+
+  /* Place B: split, name huge left, pink block right */
+  #place-b .left{position:absolute;left:0;top:0;width:740px;height:630px;padding:70px 60px}
+  #place-b .cat{font-size:26px;background:var(--ink);color:var(--paper);padding:6px 14px;display:inline-block}
+  #place-b h2{font-size:88px;line-height:.92;margin:28px 0 0;transform:rotate(-2deg)}
+  #place-b .right{position:absolute;right:0;top:0;width:460px;height:630px;background:var(--fluo);border-left:4px solid var(--ink);padding:70px 50px;font-size:32px;line-height:1.3}
+  #place-b .right .addr{margin-top:30px;font-size:24px;border-top:3px dashed var(--ink);padding-top:16px}
+  #place-b .url{left:60px;bottom:50px;font-size:22px}
+
+  /* Place C: dark, card + brand stamp */
+  #place-c .halftone{width:560px;height:560px;right:-120px;top:-140px}
+  #place-c .cat{position:absolute;left:80px;top:80px;font-size:24px;background:var(--fluo);color:var(--ink);padding:4px 12px;transform:rotate(-3deg)}
+  #place-c h2{position:absolute;left:76px;top:150px;width:1040px;margin:0;font-size:100px;line-height:.92;transform:rotate(-2deg)}
+  #place-c p{position:absolute;left:84px;top:410px;width:820px;margin:0;font-size:32px;line-height:1.3}
+  #place-c .stamp{position:absolute;right:70px;bottom:60px;font-size:40px;border:4px solid var(--fluo);color:var(--fluo);padding:6px 16px;transform:rotate(-6deg)}
+</style>
+</head>
+<body>
+
+<!-- HOME A -->
+<section class="og" id="home-a">
+  <div class="halftone"></div>
+  <h1 class="marker">Patrick's<br><span class="hl">List</span></h1>
+  <div class="strip">Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</div>
+  <div class="url">PATRICKSLIST.BLOG</div>
+</section>
+
+<!-- HOME B -->
+<section class="og" id="home-b">
+  <div class="title marker">Patrick's <span class="hl">List</span></div>
+  <div class="chip blk"      style="left:700px;top:205px;transform:rotate(4deg)">Chino Bandido</div>
+  <div class="chip marker i" style="left:150px;top:250px;transform:rotate(-3deg)">Spinato's Pizza</div>
+  <div class="chip blk p"    style="left:500px;top:290px;transform:rotate(-5deg)">Hayden Butte</div>
+  <div class="chip marker"   style="left:880px;top:300px;transform:rotate(3deg)">Haji Baba</div>
+  <div class="chip blk i"    style="left:110px;top:370px;transform:rotate(-2deg)">Casey Moore's</div>
+  <div class="chip marker p" style="left:450px;top:390px;transform:rotate(4deg)">Coffee Cartel</div>
+  <div class="chip blk"      style="left:760px;top:400px;transform:rotate(-4deg)">Crescent Ballroom</div>
+  <div class="sub">Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</div>
+  <div class="url">PATRICKSLIST.BLOG</div>
+</section>
+
+<!-- HOME C -->
+<section class="og dark" id="home-c">
+  <div class="halftone"></div>
+  <h1 class="marker">Patrick's<br><span class="hl">List</span></h1>
+  <div class="strip">Patrick's list of favorite places near Priest &amp; University in Tempe, AZ.</div>
+  <div class="url">PATRICKSLIST.BLOG</div>
+</section>
+
+<!-- PLACE A -->
+<section class="og" id="place-a">
+  <div class="card">
+    <div class="tape"></div>
+    <span class="cat blk">Food</span>
+    <h2 class="marker">Chino Bandido</h2>
+    <p>Mexican-Chinese fusion. My top food recommendation in all of Phoenix. Make the drive.</p>
+    <div class="addr pin"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>15414 N 19th Ave, Phoenix, AZ 85023</div>
+  </div>
+  <div class="url">PATRICK'S LIST</div>
+</section>
+
+<!-- PLACE B -->
+<section class="og" id="place-b">
+  <div class="left">
+    <span class="cat blk">Drink</span>
+    <h2 class="marker">Casey Moore's Oyster House</h2>
+  </div>
+  <div class="right">
+    Neighborhood classic. Daytime drinks, big shaded patio, good oysters.
+    <div class="addr">914 S Mill Ave, Tempe, AZ 85281</div>
+  </div>
+  <div class="url">PATRICK'S LIST</div>
+</section>
+
+<!-- PLACE C -->
+<section class="og dark" id="place-c">
+  <div class="halftone"></div>
+  <span class="cat blk">Outdoors</span>
+  <h2 class="marker">Hayden Butte (A Mountain)</h2>
+  <p>S Mill Ave &amp; W Stadium Dr, Tempe, AZ 85281</p>
+  <div class="stamp marker">Patrick's List</div>
+</section>
+
+</body>
+</html>
