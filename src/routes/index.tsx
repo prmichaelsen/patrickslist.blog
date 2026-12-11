@@ -263,7 +263,9 @@ function HomePage() {
   return (
     <Layout>
       {/* ── Hero ────────────────────────────────────────────────────────── */}
-      <section style={{ position: 'relative', padding: '24px 0 36px' }}>
+      {/* overflowX:clip clips the .halftone-circle that extends right:-30px
+          without creating a scroll container (safe for sticky header). */}
+      <section style={{ position: 'relative', padding: '24px 0 36px', overflowX: 'clip' }}>
         <div className="halftone-circle" aria-hidden="true" />
         <h1 style={{
           fontFamily:    'var(--font-display)',

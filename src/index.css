@@ -42,7 +42,11 @@ body {
   font-size: 16px;
   line-height: 1.5;
   min-height: 100dvh;
-  overflow-x: hidden;
+  /* clip instead of hidden: doesn't create a scroll container, so
+     position:sticky on the header still works. clip also doesn't
+     suffer the CSS body/html overflow-propagation loophole that lets
+     scrollWidth exceed clientWidth even when hidden is set. */
+  overflow-x: clip;
   /* Photocopy noise + light vignettes */
   background-image:
     radial-gradient(circle at 20% 10%, rgba(0,0,0,.06), transparent 40%),
