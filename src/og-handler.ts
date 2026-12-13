@@ -223,7 +223,7 @@ export async function handleOgImage(
  *   curl -X POST https://patrickslist.blog/api/admin/og-regen \
  *     -H "Authorization: Bearer <WRITE_TOKEN>" \
  *     -H "Content-Type: application/json" \
- *     -d '{"key":"og:v1:home"}'
+ *     -d '{"key":"og:v2:r:chino-bandido:1733920800"}'
  *
  * Or use the helper script: scripts/regen-og.sh
  */

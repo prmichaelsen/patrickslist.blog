@@ -15,28 +15,20 @@ so edits automatically produce fresh images.
 - `GET /og-render/home` — HTML card for preview / debugging
 - `GET /og-render/r/:slug` — HTML card for preview / debugging
 
-**Enabling Browser Rendering:**
-1. Cloudflare Dashboard → Workers & Pages → `patrickslist-blog`
-2. Settings → Bindings → Add binding
-3. Type: Browser Rendering, Variable name: `BROWSER`
-4. Save and redeploy
-
-Until enabled, `/og/*` returns HTTP 503 with instructions.
-Static tags (title, description) and og:image URL are live immediately.
+**Browser Rendering binding:**
+Declared in `wrangler.jsonc` as `"browser": {"binding": "BROWSER"}` —
+deploys automatically with the Worker. No manual dashboard step needed.
+If the binding is somehow absent at runtime, `/og/*` falls back to the
+static home PNG rather than returning an error.
 
 **Force-regen a cached image:**
 ```bash
 # Delete the KV entry so the next request re-renders
-curl -X POST https://patrickslist.blog/api/admin/og-regen \
-  -H "Authorization: Bearer <WRITE_TOKEN>" \
-  -H "Content-Type: application/json" \
-  -d '{"key":"og:v1:home"}'
-
 # Place page (slug = chino-bandido, updated_at = 1733920800)
 curl -X POST https://patrickslist.blog/api/admin/og-regen \
   -H "Authorization: Bearer <WRITE_TOKEN>" \
   -H "Content-Type: application/json" \
-  -d '{"key":"og:v1:r:chino-bandido:1733920800"}'
+  -d '{"key":"og:v2:r:chino-bandido:1733920800"}'
 ```
 
 **Rate limit:** KV is cache-first. Crawlers that repeatedly hit `/og/*`
@@ -53,7 +45,7 @@ recommendation made by the weekly place checker. It is append-only —
 never delete rows.
 
 Columns: `id` (ULID-like), `place` (slug), `field`
-(`external_url` | `hours_json` | `closure_flag`), `old`, `new`,
+(`external_url` | `hours_json` | `status` | `closure_flag`), `old`, `new`,
 `source_url`, `source_excerpt`, `fetched_at`, `written_by`,
 `created_at`.
 
@@ -119,6 +111,9 @@ src/
                   RecDetail   — recommendation detail panel (used in chat)
                   RecGrid     — results card grid
                   SearchControls — search input + category filter buttons
+                  SiteFooter  — site footer, rendered once from Layout on all
+                                Layout-wrapped pages (/, /r/$slug, /about).
+                                Not rendered on /ask (full-screen layout).
   lib/            pure client-side logic + React hooks
                   chat-render.tsx   — text rendering helpers, example badges
                   chat-storage.ts   — localStorage types, load/save helpers
