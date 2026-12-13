@@ -48,7 +48,7 @@ async function handleSitemap(env: Env): Promise<Response> {
   // Recommendation detail pages
   for (const rec of results) {
     const lastmod = rec.updated_at
-      ? new Date(rec.updated_at * 1000).toISOString().slice(0, 10)
+      ? new Date(rec.updated_at).toISOString().slice(0, 10)
       : todayIso
     urlEntries.push(
       `  <url>\n` +

@@ -6,7 +6,7 @@ import { Layout } from '~/components/Layout'
 import { seo, SITE_ORIGIN } from '~/utils/seo'
 import { getRecBySlugFn } from '~/utils/serverFns'
 
-// updated_at is a unix timestamp (seconds); used as OG image version key.
+// updated_at is a unix timestamp (ms); used as OG image version key.
 type DetailLoaderData = { rec: Recommendation; mapsKey: string | null }
 
 export const Route = createFileRoute('/r/$slug')({
