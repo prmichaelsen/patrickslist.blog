@@ -57,8 +57,12 @@ export async function isRateLimited(kv: KVNamespace, ip: string): Promise<boolea
   const val   = await kv.get(key)
   const count = val ? parseInt(val, 10) : 0
   if (count >= 10) return true
-  // Increment; set TTL to 600s on first touch
-  await kv.put(key, String(count + 1), { expirationTtl: 600 })
+  // Increment. Only set expirationTtl on the first touch so the 600 s
+  // window is fixed at that moment and cannot be reset by subsequent
+  // writes. Without this guard a user spacing messages >600 s apart
+  // would have the counter expire and reset to 0, bypassing the cap.
+  const opts = count === 0 ? { expirationTtl: 600 } : undefined
+  await kv.put(key, String(count + 1), opts)
   return false
 }
 

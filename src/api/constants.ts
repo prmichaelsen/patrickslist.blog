@@ -17,5 +17,15 @@ export const TURNSTILE_VERIFY = 'https://challenges.cloudflare.com/turnstile/v0/
 // Cost constants (Haiku 5.5 pricing per 1M tokens)
 export const COST_PER_INPUT_MTOK  = 0.10  // $0.10 / 1M input tokens
 export const COST_PER_OUTPUT_MTOK = 0.50  // $0.50 / 1M output tokens
-export const DEFAULT_MONTHLY_CAP  = 50.0  // $50 / month
+export const DEFAULT_MONTHLY_CAP  = 50.0  // $50 / month owner target
 export const SESSION_CAP          = 1.0   // $1 per anonymous session
+
+/**
+ * Safety factor applied to spend-cap enforcement. Cloudflare KV does not
+ * support atomic compare-and-swap; addMonthlyCost uses a read-then-write
+ * that can undercount under concurrent load. Enforcing at 90 % of the
+ * configured cap keeps actual spend at or below the owner's target even
+ * when a few increments are dropped by concurrent requests in the same
+ * month.
+ */
+export const COST_CAP_SAFETY_FACTOR = 0.9

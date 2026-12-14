@@ -5,7 +5,7 @@
 import { listAllForChat } from '~/utils/db'
 import { callGateway } from './gateway'
 import { getMonthlyCost, addMonthlyCost } from './kv-session'
-import { DEFAULT_MONTHLY_CAP, KV_SEARCH_PREFIX, KV_SEARCH_TTL_S } from './constants'
+import { DEFAULT_MONTHLY_CAP, KV_SEARCH_PREFIX, KV_SEARCH_TTL_S, COST_CAP_SAFETY_FACTOR } from './constants'
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -50,10 +50,12 @@ export async function handleSearchAi(
     } catch { /* ignore malformed cache */ }
   }
 
-  // Monthly cap check (shared with chat)
+  // Monthly cap check (shared with chat). Enforce at 90 % of cap to
+  // absorb KV read-then-write race (COST_CAP_SAFETY_FACTOR).
   const monthlyCapUsd = parseFloat(env.MONTHLY_SPEND_CAP_USD ?? String(DEFAULT_MONTHLY_CAP))
+  const enforceCapUsd = monthlyCapUsd * COST_CAP_SAFETY_FACTOR
   const monthlyCost   = await getMonthlyCost(env.KV)
-  if (monthlyCost >= monthlyCapUsd) return json({ recs: [], cached: false, capped: true })
+  if (monthlyCost >= enforceCapUsd) return json({ recs: [], cached: false, capped: true })
 
   const recs = await listAllForChat(env.DB)
   const listContext = recs.map(r =>

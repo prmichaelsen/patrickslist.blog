@@ -13,7 +13,7 @@ import {
   extractSessionId, generateSessionId, sessionCookie,
   verifyTurnstile,
 } from './kv-session'
-import { DEFAULT_MONTHLY_CAP, SESSION_CAP } from './constants'
+import { DEFAULT_MONTHLY_CAP, SESSION_CAP, COST_CAP_SAFETY_FACTOR } from './constants'
 
 function json(data: unknown, status = 200, extraHeaders?: Headers): Response {
   const h = new Headers(extraHeaders)
@@ -70,8 +70,10 @@ export async function handleChat(
   if (!sessionId) { sessionId = generateSessionId(); isNewSession = true }
 
   const monthlyCapUsd = parseFloat(env.MONTHLY_SPEND_CAP_USD ?? String(DEFAULT_MONTHLY_CAP))
+  // Enforce at 90 % of cap to absorb KV read-then-write race (COST_CAP_SAFETY_FACTOR)
+  const enforceCapUsd = monthlyCapUsd * COST_CAP_SAFETY_FACTOR
   const monthlyCost   = await getMonthlyCost(env.KV)
-  if (monthlyCost >= monthlyCapUsd) {
+  if (monthlyCost >= enforceCapUsd) {
     return json({
       reply: 'The chat is resting until next month — the monthly budget has been reached. In the meantime, browse the full list!',
       session_id: sessionId, capped: true,
