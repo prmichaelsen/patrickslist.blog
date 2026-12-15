@@ -13,9 +13,16 @@ import { handleSearchAi } from './api/search'
 
 // ── Response helpers ──────────────────────────────────────────────────────────
 
+const ALLOWED_ORIGINS = new Set(['https://patrickslist.blog'])
+
 function corsHeaders(origin: string | null): Headers {
   const h = new Headers()
-  h.set('Access-Control-Allow-Origin', origin ?? '*')
+  // Only reflect origins we explicitly allow. Requests from other origins
+  // get patrickslist.blog in the header, which won't match — the browser
+  // then blocks the request, preventing cross-origin abuse of cost-incurring
+  // endpoints (/api/chat, /api/search-ai).
+  const allowed = origin && ALLOWED_ORIGINS.has(origin) ? origin : 'https://patrickslist.blog'
+  h.set('Access-Control-Allow-Origin', allowed)
   h.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
   h.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   return h
