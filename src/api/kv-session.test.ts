@@ -5,7 +5,7 @@
  *   Bug 2: non-atomic cost tracking safety margin (COST_CAP_SAFETY_FACTOR)
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { isRateLimited, addMonthlyCost, getMonthlyCost } from './kv-session'
 import { COST_CAP_SAFETY_FACTOR } from './constants'
 

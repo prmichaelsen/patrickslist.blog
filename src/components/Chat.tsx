@@ -16,7 +16,7 @@
 //   Rec detail on mobile is owned by /ask itself.
 
 import React, { useState, useEffect, useRef } from 'react'
-import { MessageCircle, ChevronRight, ChevronDown, Send } from 'lucide-react'
+import { MessageCircle, ChevronRight, ChevronDown } from 'lucide-react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { Modal } from './Modal'
 import { RecDetailContent } from './RecDetail'
