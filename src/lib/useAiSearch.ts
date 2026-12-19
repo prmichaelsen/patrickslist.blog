@@ -50,6 +50,8 @@ export function useAiSearch(query: string) {
 
   useEffect(() => {
     if (!queryQualifies(query)) {
+      // Reset to idle when the query stops qualifying; this mirrors an external input (the search box).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setState('idle')
       setAiRecs([])
       return
