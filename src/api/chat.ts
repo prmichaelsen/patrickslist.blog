@@ -11,6 +11,7 @@ import {
   getSessionCost, addSessionCost,
   isRateLimited,
   extractSessionId, generateSessionId, sessionCookie,
+  isKnownSession, registerSession,
   verifyTurnstile,
 } from './kv-session'
 import { DEFAULT_MONTHLY_CAP, SESSION_CAP, COST_CAP_SAFETY_FACTOR } from './constants'
@@ -41,8 +42,7 @@ export async function handleChat(
   const isSecure     = new URL(request.url).protocol === 'https:'
 
   let body: {
-    message?: string; session_id?: string; turnstile_token?: string
-    is_first_message?: boolean; history?: unknown
+    message?: string; turnstile_token?: string; history?: unknown
   }
   try { body = await request.json() } catch { return err('Invalid JSON', 400) }
 
@@ -56,18 +56,22 @@ export async function handleChat(
     }, 429)
   }
 
-  if (body.is_first_message) {
+  // A session is valid only if the server issued it. The ID comes from the
+  // cookie alone; an absent or unknown ID is a new session, which must pass
+  // Turnstile before it is issued.
+  let sessionId    = extractSessionId(cookieHeader)
+  let isNewSession = false
+  if (!sessionId || !(await isKnownSession(env.KV, sessionId))) {
     const turnstileSecret = env.TURNSTILE_SECRET_KEY
     if (turnstileSecret) {
       if (!body.turnstile_token) return json({ error: 'Human verification required.', needs_turnstile: true }, 400)
       const ok = await verifyTurnstile(body.turnstile_token, turnstileSecret, ip)
       if (!ok) return json({ error: 'Human verification failed. Please try again.', needs_turnstile: true }, 400)
     }
+    sessionId    = generateSessionId()
+    isNewSession = true
+    await registerSession(env.KV, sessionId)
   }
-
-  let sessionId   = extractSessionId(cookieHeader, body.session_id)
-  let isNewSession = false
-  if (!sessionId) { sessionId = generateSessionId(); isNewSession = true }
 
   const monthlyCapUsd = parseFloat(env.MONTHLY_SPEND_CAP_USD ?? String(DEFAULT_MONTHLY_CAP))
   // Enforce at 90 % of cap to absorb KV read-then-write race (COST_CAP_SAFETY_FACTOR)

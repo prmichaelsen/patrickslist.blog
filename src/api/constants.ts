@@ -6,6 +6,7 @@ export const AI_MODEL     = 'claude-haiku-5-5'
 // KV key prefixes
 export const KV_MONTHLY_COST   = 'chat:monthly_cost'
 export const KV_SESSION_PREFIX = 'chat:session:'
+export const KV_SESSION_REGISTRY_PREFIX = 'chat:sid:'
 export const KV_RATELIMIT_PREFIX = 'chat:rl:'
 // Search AI cache: search:v1:<normalizedQuery> → JSON AiRec[]
 export const KV_SEARCH_PREFIX = 'search:v1:'

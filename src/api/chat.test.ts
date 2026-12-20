@@ -81,46 +81,83 @@ describe('handleChat guards', () => {
     const { env, KV } = makeEnv({ TURNSTILE_SECRET_KEY: 's' })
     await KV.put('chat:rl:9.9.9.9', '10')
     const f = stubFetch(gatewayReply(OK_REPLY))
-    const res = await handleChat(post({ message: 'hi', is_first_message: true }), env, ctx)
+    const res = await handleChat(post({ message: 'hi' }), env, ctx)
     expect(res.status).toBe(429)
     expect(f).not.toHaveBeenCalled()
   })
 })
 
-describe('handleChat Turnstile', () => {
-  it('400 needs_turnstile on the first message with no token', async () => {
+const SID = 'a'.repeat(32)
+
+describe('handleChat Turnstile and server-issued sessions', () => {
+  it('400 needs_turnstile when there is no session and no token', async () => {
     const { env } = makeEnv({ TURNSTILE_SECRET_KEY: 's' })
     const f = stubFetch(gatewayReply(OK_REPLY))
-    const res = await handleChat(post({ message: 'hi', is_first_message: true }), env, ctx)
+    const res = await handleChat(post({ message: 'hi' }), env, ctx)
     expect(res.status).toBe(400)
     expect((await res.json() as { needs_turnstile: boolean }).needs_turnstile).toBe(true)
     expect(f).not.toHaveBeenCalled()
   })
 
-  it('400 when verification fails, and the gateway is never called', async () => {
-    const { env } = makeEnv({ TURNSTILE_SECRET_KEY: 's' })
+  it('400 when verification fails, no session is registered, gateway never called', async () => {
+    const { env, KV } = makeEnv({ TURNSTILE_SECRET_KEY: 's' })
     const f = vi.fn(async (url: string) =>
       url === TURNSTILE_VERIFY ? new Response('{"success":false}') : gatewayReply(OK_REPLY))
     vi.stubGlobal('fetch', f)
-    const res = await handleChat(
-      post({ message: 'hi', is_first_message: true, turnstile_token: 't' }), env, ctx)
+    const res = await handleChat(post({ message: 'hi', turnstile_token: 't' }), env, ctx)
     expect(res.status).toBe(400)
     expect(f.mock.calls.every(c => c[0] === TURNSTILE_VERIFY)).toBe(true)
+    expect(KV.puts.some(p => p.key.startsWith('chat:sid:'))).toBe(false)
   })
 
-  it('passes when verification succeeds', async () => {
-    const { env } = makeEnv({ TURNSTILE_SECRET_KEY: 's' })
+  it('issues and registers a session when verification succeeds', async () => {
+    const { env, KV } = makeEnv({ TURNSTILE_SECRET_KEY: 's' })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.stubGlobal('fetch', vi.fn(async (url: string) =>
       url === TURNSTILE_VERIFY ? new Response('{"success":true}') : gatewayReply(OK_REPLY)))
-    const res = await handleChat(
-      post({ message: 'hi', is_first_message: true, turnstile_token: 't' }), env, ctx)
+    const res = await handleChat(post({ message: 'hi', turnstile_token: 't' }), env, ctx)
     expect(res.status).toBe(200)
+    const id = (await res.json() as { session_id: string }).session_id
+    expect(id).toMatch(/^[0-9a-f]{32}$/)
+    expect(KV.store[`chat:sid:${id}`]).toBe('1')
+    expect(res.headers.get('Set-Cookie')).toContain(`pl_session=${id}`)
   })
 
-  it('does not ask for Turnstile on a later message', async () => {
+  it('skips Turnstile for a session the server issued', async () => {
+    const { env, KV } = makeEnv({ TURNSTILE_SECRET_KEY: 's' })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    await KV.put(`chat:sid:${SID}`, '1')
+    const f = vi.fn(async (url: string) =>
+      url === TURNSTILE_VERIFY ? new Response('{"success":false}') : gatewayReply(OK_REPLY))
+    vi.stubGlobal('fetch', f)
+    const res = await handleChat(post({ message: 'hi' }, { Cookie: `pl_session=${SID}` }), env, ctx)
+    expect(res.status).toBe(200)
+    expect(f.mock.calls.every(c => c[0] !== TURNSTILE_VERIFY)).toBe(true)
+  })
+
+  it('treats a cookie the server never issued as no session', async () => {
     const { env } = makeEnv({ TURNSTILE_SECRET_KEY: 's' })
+    const f = stubFetch(gatewayReply(OK_REPLY))
+    const res = await handleChat(post({ message: 'hi' }, { Cookie: `pl_session=${SID}` }), env, ctx)
+    expect(res.status).toBe(400)
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it('ignores session_id and is_first_message in the body (the old bypass)', async () => {
+    const { env } = makeEnv({ TURNSTILE_SECRET_KEY: 's' })
+    const f = stubFetch(gatewayReply(OK_REPLY))
+    const res = await handleChat(
+      post({ message: 'hi', session_id: SID, is_first_message: false }), env, ctx)
+    expect(res.status).toBe(400)
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it('a fresh body session_id never gets its own spend counter', async () => {
+    const { env, KV } = makeEnv()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
     stubFetch(gatewayReply(OK_REPLY))
-    expect((await handleChat(post({ message: 'hi' }), env, ctx)).status).toBe(200)
+    await handleChat(post({ message: 'hi', session_id: 'chosen-by-client' }), env, ctx)
+    expect(KV.store['chat:session:chosen-by-client']).toBeUndefined()
   })
 })
 
@@ -145,9 +182,10 @@ describe('handleChat spend caps', () => {
 
   it('returns session_capped once the session has spent SESSION_CAP', async () => {
     const { env, KV } = makeEnv()
-    await KV.put('chat:session:abc', String(SESSION_CAP))
+    await KV.put(`chat:sid:${SID}`, '1')
+    await KV.put(`chat:session:${SID}`, String(SESSION_CAP))
     const f = stubFetch(gatewayReply(OK_REPLY))
-    const res = await handleChat(post({ message: 'hi', session_id: 'abc' }), env, ctx)
+    const res = await handleChat(post({ message: 'hi' }, { Cookie: `pl_session=${SID}` }), env, ctx)
     expect((await res.json() as { session_capped: boolean }).session_capped).toBe(true)
     expect(f).not.toHaveBeenCalled()
   })
@@ -166,12 +204,13 @@ describe('handleChat gateway call', () => {
   it('writes the call cost to the monthly and session counters', async () => {
     const { env, KV } = makeEnv()
     vi.spyOn(console, 'log').mockImplementation(() => {})
+    await KV.put(`chat:sid:${SID}`, '1')
     stubFetch(gatewayReply(OK_REPLY, { input: 1_000_000, output: 1_000_000 }))
-    const res = await handleChat(post({ message: 'hi', session_id: 'abc' }), env, ctx)
+    const res = await handleChat(post({ message: 'hi' }, { Cookie: `pl_session=${SID}` }), env, ctx)
     const body = await res.json() as { cost_usd: number }
     expect(body.cost_usd).toBeCloseTo(0.6, 6) // $0.10 in + $0.50 out per MTok
     expect(parseFloat(KV.store[`chat:monthly_cost:${MONTH}`])).toBeCloseTo(0.6, 6)
-    expect(parseFloat(KV.store['chat:session:abc'])).toBeCloseTo(0.6, 6)
+    expect(parseFloat(KV.store[`chat:session:${SID}`])).toBeCloseTo(0.6, 6)
   })
 
   it('returns the reply, drops refs whose slug is not on the list', async () => {
@@ -185,12 +224,13 @@ describe('handleChat gateway call', () => {
   })
 
   it('sets a session cookie only for a new session', async () => {
-    const { env } = makeEnv()
+    const { env, KV } = makeEnv()
     vi.spyOn(console, 'log').mockImplementation(() => {})
     stubFetch(gatewayReply(OK_REPLY))
     const fresh = await handleChat(post({ message: 'hi' }), env, ctx)
     expect(fresh.headers.get('Set-Cookie')).toMatch(/^pl_session=[0-9a-f]{32}/)
-    const existing = await handleChat(post({ message: 'hi' }, { Cookie: 'pl_session=abc' }), env, ctx)
+    await KV.put(`chat:sid:${SID}`, '1')
+    const existing = await handleChat(post({ message: 'hi' }, { Cookie: `pl_session=${SID}` }), env, ctx)
     expect(existing.headers.get('Set-Cookie')).toBeNull()
   })
 

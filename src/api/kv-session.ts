@@ -9,6 +9,7 @@
 import {
   KV_MONTHLY_COST,
   KV_SESSION_PREFIX,
+  KV_SESSION_REGISTRY_PREFIX,
   KV_RATELIMIT_PREFIX,
 } from './constants'
 
@@ -73,16 +74,27 @@ export async function isRateLimited(
 
 // ── Session helpers ───────────────────────────────────────────────────────────
 
-/** Extract session ID from cookies, or fall back to request body field. */
-export function extractSessionId(
-  cookieHeader: string | null,
-  bodySessionId?: string,
-): string | null {
-  if (cookieHeader) {
-    const match = cookieHeader.match(/(?:^|;\s*)pl_session=([^;]+)/)
-    if (match) return match[1]
-  }
-  return bodySessionId ?? null
+const SESSION_ID_RE = /^[0-9a-f]{32}$/
+
+/**
+ * Extract the session ID from the pl_session cookie. The request body is
+ * never a source: a client-chosen ID would let a caller mint a fresh
+ * session (and a fresh spend cap) on every request.
+ */
+export function extractSessionId(cookieHeader: string | null): string | null {
+  if (!cookieHeader) return null
+  const match = cookieHeader.match(/(?:^|;\s*)pl_session=([^;]+)/)
+  return match && SESSION_ID_RE.test(match[1]) ? match[1] : null
+}
+
+/** True when the server issued this session (registered after the human check). */
+export async function isKnownSession(kv: KVNamespace, sessionId: string): Promise<boolean> {
+  return (await kv.get(`${KV_SESSION_REGISTRY_PREFIX}${sessionId}`)) !== null
+}
+
+/** Register a server-issued session. 30-day TTL, same as the session cookie. */
+export async function registerSession(kv: KVNamespace, sessionId: string): Promise<void> {
+  await kv.put(`${KV_SESSION_REGISTRY_PREFIX}${sessionId}`, '1', { expirationTtl: 30 * 24 * 3600 })
 }
 
 /** Generate a random session ID (32 hex chars). */

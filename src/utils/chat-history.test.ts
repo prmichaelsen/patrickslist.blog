@@ -217,7 +217,7 @@ describe('buildHistoryForSend', () => {
 
 describe('buildChatRequestBody', () => {
   it('always includes a history field', () => {
-    const body = buildChatRequestBody({ text: 'hello', messages: [], sessionId: null })
+    const body = buildChatRequestBody({ text: 'hello', messages: [] })
     expect(body).toHaveProperty('history')
     expect(Array.isArray(body.history)).toBe(true)
   })
@@ -227,27 +227,16 @@ describe('buildChatRequestBody', () => {
       { role: 'user',      text: 'Where should I eat?' },
       { role: 'assistant', text: "Try Spinato's." },
     ]
-    const body = buildChatRequestBody({ text: 'What else?', messages, sessionId: 'sid-1' })
+    const body = buildChatRequestBody({ text: 'What else?', messages })
     expect(body.history).toHaveLength(2)
     expect(body.history[0]).toEqual({ role: 'user',      content: 'Where should I eat?' })
     expect(body.history[1]).toEqual({ role: 'assistant', content: "Try Spinato's." })
   })
 
-  it('sets is_first_message=true when no prior messages', () => {
-    const body = buildChatRequestBody({ text: 'First', messages: [], sessionId: null })
-    expect(body.is_first_message).toBe(true)
+  it('sends only message and history, never a client-chosen session', () => {
+    const body = buildChatRequestBody({ text: 'First', messages: [] })
+    expect(Object.keys(body).sort()).toEqual(['history', 'message'])
     expect(body.history).toEqual([])
-  })
-
-  it('sets is_first_message=false when prior messages exist', () => {
-    const messages: StoredMessage[] = [{ role: 'user', text: 'Earlier' }]
-    const body = buildChatRequestBody({ text: 'Now', messages, sessionId: null })
-    expect(body.is_first_message).toBe(false)
-  })
-
-  it('passes session_id through', () => {
-    const body = buildChatRequestBody({ text: 'Hi', messages: [], sessionId: 'my-session' })
-    expect(body.session_id).toBe('my-session')
   })
 })
 

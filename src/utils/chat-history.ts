@@ -127,10 +127,8 @@ export function buildHistoryForSend(messages: StoredMessage[]): HistoryTurn[] {
 // ── Client-side: build complete POST /api/chat request body ───────────────────
 
 export interface ChatRequestBody {
-  message:          string
-  session_id:       string | null
-  is_first_message: boolean
-  history:          HistoryTurn[]
+  message: string
+  history: HistoryTurn[]
 }
 
 /**
@@ -144,14 +142,11 @@ export interface ChatRequestBody {
  * verifies both known callers use it.
  */
 export function buildChatRequestBody(params: {
-  text:      string
-  messages:  StoredMessage[]
-  sessionId: string | null
+  text:     string
+  messages: StoredMessage[]
 }): ChatRequestBody {
   return {
-    message:          params.text,
-    session_id:       params.sessionId,
-    is_first_message: params.messages.length === 0,
-    history:          buildHistoryForSend(params.messages),
+    message: params.text,
+    history: buildHistoryForSend(params.messages),
   }
 }

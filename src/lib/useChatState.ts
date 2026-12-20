@@ -63,7 +63,7 @@ export function useChatState(): ChatState {
       const res = await fetch('/api/chat', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildChatRequestBody({ text, messages, sessionId })),
+        body: JSON.stringify(buildChatRequestBody({ text, messages })),
       })
       const data = await res.json() as {
         reply?:          string
