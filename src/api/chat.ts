@@ -6,6 +6,7 @@ import { listAllForChat } from '~/utils/db'
 import { parseChatResponse } from '~/utils/parse-chat-response'
 import { sanitizeHistory } from '~/utils/chat-history'
 import { callGateway } from './gateway'
+import { outdoorsGuidance } from './outdoors-guidance'
 import {
   getMonthlyCost, addMonthlyCost,
   getSessionCost, addSessionCost,
@@ -107,6 +108,7 @@ Speak in Patrick's voice: direct, friendly, opinionated, like a knowledgeable lo
 
 RECOMMENDATIONS LIST:
 ${listContext}
+${outdoorsGuidance(recs.map(r => r.slug))}
 
 Always respond with valid JSON only — no markdown, no code fences, nothing outside the JSON object:
 {"text":"<your answer here>","refs":[{"slug":"<slug>","name":"<exact name from list>"}]}
