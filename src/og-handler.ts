@@ -156,10 +156,27 @@ export async function handleOgImage(
   const slugMatch = path.match(/^\/og\/r\/([^/]+)$/)
   if (!slugMatch) return fetchStaticHomePng(env)
 
-  const slug      = slugMatch[1]
-  const v         = url.searchParams.get('v') ?? '0'
+  const slug = slugMatch[1]
+
+  // Only published places are rendered, and the cache key always uses the
+  // row's own updated_at, never the caller's `v`. Otherwise any slug or any
+  // `v` makes a Browser Rendering run and a 30-day KV write
+  // (security audit 2026-12-19, finding 3).
+  let v: string
+  try {
+    const row = await env.DB
+      .prepare(`SELECT updated_at FROM recommendations WHERE slug = ? AND status = 'published'`)
+      .bind(slug)
+      .first<{ updated_at: number }>()
+    if (!row) return fetchStaticHomePng(env)
+    v = String(row.updated_at)
+  } catch (err) {
+    console.error('[og-handler] slug lookup failed:', err)
+    return fetchStaticHomePng(env)
+  }
+
   const kvKey     = `og:v2:r:${slug}:${v}`
-  const renderUrl = `${SITE_ORIGIN}/og-render/r/${slug}`
+  const renderUrl = `${SITE_ORIGIN}/og-render/r/${encodeURIComponent(slug)}`
 
   // 1. Cache hit — return PNG immediately.
   const cached = await env.KV.get(kvKey, 'arrayBuffer')

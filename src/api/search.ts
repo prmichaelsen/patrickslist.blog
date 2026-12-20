@@ -4,8 +4,8 @@
 
 import { listAllForChat } from '~/utils/db'
 import { callGateway } from './gateway'
-import { getMonthlyCost, addMonthlyCost } from './kv-session'
-import { DEFAULT_MONTHLY_CAP, KV_SEARCH_PREFIX, KV_SEARCH_TTL_S, COST_CAP_SAFETY_FACTOR } from './constants'
+import { getMonthlyCost, addMonthlyCost, isRateLimited } from './kv-session'
+import { DEFAULT_MONTHLY_CAP, KV_SEARCH_PREFIX, KV_SEARCH_TTL_S, KV_SEARCH_RL_PREFIX, SEARCH_RL_LIMIT, COST_CAP_SAFETY_FACTOR } from './constants'
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -48,6 +48,13 @@ export async function handleSearchAi(
       const recs = JSON.parse(cached) as AiSearchRec[]
       return json({ recs, cached: true })
     } catch { /* ignore malformed cache */ }
+  }
+
+  // Per-IP limit on uncached queries: each one is a gateway call that
+  // spends the shared monthly budget (security audit 2026-12-19, finding 2).
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown'
+  if (await isRateLimited(env.KV, ip, KV_SEARCH_RL_PREFIX, SEARCH_RL_LIMIT)) {
+    return json({ recs: [], cached: false, error: 'rate_limited' }, 429)
   }
 
   // Monthly cap check (shared with chat). Enforce at 90 % of cap to

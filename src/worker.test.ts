@@ -1,0 +1,16 @@
+/** withSecurityHeaders: sets the baseline headers and keeps body and status. */
+import { describe, it, expect } from 'vitest'
+import { withSecurityHeaders } from './worker'
+
+describe('withSecurityHeaders', () => {
+  it('adds the headers and keeps status, body and existing headers', async () => {
+    const res = withSecurityHeaders(new Response('hi', { status: 201, headers: { 'X-A': 'b' } }))
+    expect(res.status).toBe(201)
+    expect(await res.text()).toBe('hi')
+    expect(res.headers.get('X-A')).toBe('b')
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
+    expect(res.headers.get('X-Frame-Options')).toBe('SAMEORIGIN')
+    expect(res.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin')
+    expect(res.headers.get('Strict-Transport-Security')).toContain('max-age=')
+  })
+})

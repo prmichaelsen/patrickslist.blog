@@ -17,6 +17,12 @@ const MOCK_PNG = new Uint8Array([
   0x44,0xae,0x42,0x60,0x82,
 ])
 
+/** D1 stub: first() yields `row` (null = no such published place). */
+function makeDb(row: Record<string, unknown> | null): D1Database {
+  const stmt = { bind: () => stmt, first: async () => row }
+  return { prepare: () => stmt } as unknown as D1Database
+}
+
 function mockStaticFetch() {
   vi.stubGlobal(
     'fetch',
@@ -31,7 +37,7 @@ function makeEnv(withBrowser = false): Env {
   // path of fetchStaticHomePng (fetch() is stubbed to return MOCK_PNG).
   return {
     KV: { get: vi.fn().mockResolvedValue(null), put: vi.fn() },
-    DB: {} as D1Database,
+    DB: makeDb({ updated_at: 111 }),
     ...(withBrowser ? { BROWSER: {} } : {}),
   } as unknown as Env
 }
@@ -101,7 +107,7 @@ describe('/og/r/:slug — KV cache hit', () => {
 
     const env = {
       KV: { get: vi.fn().mockResolvedValue(MOCK_PNG.buffer), put: vi.fn() },
-      DB: {} as D1Database,
+      DB: makeDb({ updated_at: 123 }),
     } as unknown as Env
     const req = new Request('https://patrickslist.blog/og/r/cartel?v=123')
     const res = await handleOgImage(req, new URL(req.url), env, makeCtx())
@@ -111,5 +117,27 @@ describe('/og/r/:slug — KV cache hit', () => {
     expect(res.headers.get('X-OG-Cache')).toBe('HIT')
     // No subrequest needed — KV hit
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+// ── Unknown slug and caller-chosen v ─────────────────────────────────────────
+
+describe('/og/r/:slug — no render or cache write for bad requests', () => {
+  it('serves the static PNG and never reads or writes KV for an unknown slug', async () => {
+    mockStaticFetch()
+    const env = { ...makeEnv(true), DB: makeDb(null) } as unknown as Env
+    const req = new Request('https://patrickslist.blog/og/r/nope-zz?v=1')
+    const res = await handleOgImage(req, new URL(req.url), env, makeCtx())
+    expect(res.headers.get('Content-Type')).toBe('image/png')
+    expect(env.KV.get).not.toHaveBeenCalled()
+    expect(env.KV.put).not.toHaveBeenCalled()
+  })
+
+  it('keys the cache on the row updated_at, ignoring the v the caller sent', async () => {
+    mockStaticFetch()
+    const env = makeEnv(false)
+    const req = new Request('https://patrickslist.blog/og/r/cartel?v=attacker-1')
+    await handleOgImage(req, new URL(req.url), env, makeCtx())
+    expect(env.KV.get).toHaveBeenCalledWith('og:v2:r:cartel:111', 'arrayBuffer')
   })
 })

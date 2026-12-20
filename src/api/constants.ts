@@ -9,6 +9,9 @@ export const KV_SESSION_PREFIX = 'chat:session:'
 export const KV_RATELIMIT_PREFIX = 'chat:rl:'
 // Search AI cache: search:v1:<normalizedQuery> → JSON AiRec[]
 export const KV_SEARCH_PREFIX = 'search:v1:'
+// Per-IP limit on uncached AI searches: SEARCH_RL_LIMIT per 10 minutes
+export const KV_SEARCH_RL_PREFIX = 'search:rl:'
+export const SEARCH_RL_LIMIT    = 20
 export const KV_SEARCH_TTL_S  = 24 * 3600 // 24h
 
 // Turnstile verify endpoint

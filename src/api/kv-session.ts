@@ -52,11 +52,16 @@ export async function addSessionCost(
 // ── Rate limiting ─────────────────────────────────────────────────────────────
 
 /** Returns true if rate-limited (more than 10 messages in 10 minutes). */
-export async function isRateLimited(kv: KVNamespace, ip: string): Promise<boolean> {
-  const key   = `${KV_RATELIMIT_PREFIX}${ip}`
+export async function isRateLimited(
+  kv: KVNamespace,
+  ip: string,
+  prefix: string = KV_RATELIMIT_PREFIX,
+  limit = 10,
+): Promise<boolean> {
+  const key   = `${prefix}${ip}`
   const val   = await kv.get(key)
   const count = val ? parseInt(val, 10) : 0
-  if (count >= 10) return true
+  if (count >= limit) return true
   // Increment. Only set expirationTtl on the first touch so the 600 s
   // window is fixed at that moment and cannot be reset by subsequent
   // writes. Without this guard a user spacing messages >600 s apart

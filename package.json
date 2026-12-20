@@ -20,8 +20,7 @@
     "fuse.js": "7.0.0",
     "lucide-react": "^0.511.0",
     "react": "^19.2.5",
-    "react-dom": "^19.2.5",
-    "zod": "^3.24.1"
+    "react-dom": "^19.2.5"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.36.3",

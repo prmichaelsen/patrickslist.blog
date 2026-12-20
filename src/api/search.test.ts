@@ -69,7 +69,7 @@ describe('handleSearchAi', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     stubFetch(new Error('down'))
     expect((await handleSearchAi(post({ query: 'coffee' }), env)).status).toBe(503)
-    expect(KV.puts).toHaveLength(0)
+    expect(KV.puts.filter(p => !p.key.startsWith('search:rl:'))).toHaveLength(0)
   })
 
   it('503 truncated on stop_reason max_tokens; nothing cached', async () => {
@@ -79,7 +79,7 @@ describe('handleSearchAi', () => {
     const res = await handleSearchAi(post({ query: 'coffee' }), env)
     expect(res.status).toBe(503)
     expect((await res.json() as { error: string }).error).toBe('truncated')
-    expect(KV.puts).toHaveLength(0)
+    expect(KV.puts.filter(p => !p.key.startsWith('search:rl:'))).toHaveLength(0)
   })
 
   it('drops slugs not on the list and caches with a 24h TTL', async () => {
@@ -118,5 +118,18 @@ describe('handleSearchAi', () => {
     stubFetch(gatewayReply('```json\n{"recs":[{"slug":"bar","name":"Bar","reason":"r"}]}\n```'))
     const body = await (await handleSearchAi(post({ query: 'drinks' }), env)).json() as { recs: unknown[] }
     expect(body.recs).toHaveLength(1)
+  })
+
+  it('429 once an IP has made 20 uncached queries; cached hits are not counted', async () => {
+    const { env, KV } = makeEnv()
+    await KV.put('search:rl:9.9.9.9', '20')
+    await KV.put('search:v1:coffee', JSON.stringify([rec('cartel')]))
+    const f = stubFetch(reply([rec('cartel')]))
+    const withIp = (q: string) => new Request('https://patrickslist.blog/api/search-ai', {
+      method: 'POST', body: JSON.stringify({ query: q }), headers: { 'CF-Connecting-IP': '9.9.9.9' },
+    })
+    expect((await handleSearchAi(withIp('coffee'), env)).status).toBe(200)
+    expect((await handleSearchAi(withIp('something new'), env)).status).toBe(429)
+    expect(f).not.toHaveBeenCalled()
   })
 })

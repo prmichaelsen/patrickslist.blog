@@ -91,6 +91,20 @@ function handleRobots(): Response {
   })
 }
 
+/**
+ * Baseline security headers for SSR pages. No Content-Security-Policy here:
+ * Turnstile, the Maps embed and web fonts would each need an allow-list that
+ * is tested in a browser first.
+ */
+export function withSecurityHeaders(res: Response): Response {
+  const out = new Response(res.body, res)
+  out.headers.set('X-Content-Type-Options', 'nosniff')
+  out.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  out.headers.set('X-Frame-Options', 'SAMEORIGIN')
+  out.headers.set('Strict-Transport-Security', 'max-age=31536000')
+  return out
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
@@ -126,6 +140,6 @@ export default {
 
     // SSR pages via TanStack Start
     globalThis.__env__ = env
-    return serverEntry.fetch(request)
+    return withSecurityHeaders(await serverEntry.fetch(request))
   },
 }
