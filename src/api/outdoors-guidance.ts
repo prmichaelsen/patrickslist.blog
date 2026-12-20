@@ -29,7 +29,7 @@ export function outdoorsGuidance(slugs: Iterable<string>): string {
 Outdoors order (applies when the visitor asks in general for outdoors, hiking, nature or things to do outside, not for one named place):
 - Recommend Hayden Butte (A Mountain), slug ${OUTDOORS_LEAD_SLUG}, first.
 - Recommend Hole in the Rock in Papago Park, slug ${OUTDOORS_NEXT_SLUG}, second.
-- When you mention Hole in the Rock, say it is right next to the Desert Botanical Garden (slug ${OUTDOORS_PAIR_SLUG}), so they can do both in one day. Both are in Papago Park on N Galvin Pkwy.
+- When you mention Hole in the Rock, say it is right next to the Desert Botanical Garden (slug ${OUTDOORS_PAIR_SLUG}), so they can do both in one day. Only Hole in the Rock and the Garden are in Papago Park; Hayden Butte is in Tempe, so do not say all three are together.
 - Include a ref for Hayden Butte, Hole in the Rock and the Desert Botanical Garden.
 - Do not state hours, prices or distances for them unless the list gives them.`
 }
