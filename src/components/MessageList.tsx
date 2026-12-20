@@ -50,6 +50,17 @@ export function MessageList({
         ...style,
       }}
     >
+      {/* Live region: a reply (or the Thinking… state) is added to this node
+          whole, so a screen reader announces it once when it appears. It is
+          not announced word by word, and nodes removed from it are silent.
+          The error sits outside it, as its own alert, so it is not read twice. */}
+      <div
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-label="Conversation with Pat"
+        style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
+      >
       {/* ── Welcome state ─────────────────────────────────────────────────── */}
       {messages.length === 0 && !loading && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
@@ -109,10 +120,13 @@ export function MessageList({
         </div>
       ))}
 
-      {/* ── Loading / error ───────────────────────────────────────────────── */}
+      {/* ── Loading ───────────────────────────────────────────────────────── */}
       {loading && <div className="chat-bubble-thinking">Thinking…</div>}
+      </div>
+
+      {/* ── Error ─────────────────────────────────────────────────────────── */}
       {error && (
-        <p style={{ color: 'var(--warn)', fontSize: '0.8rem', alignSelf: 'flex-start' }}>
+        <p role="alert" style={{ color: 'var(--warn)', fontSize: '0.8rem', alignSelf: 'flex-start' }}>
           {error}
         </p>
       )}
