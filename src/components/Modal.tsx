@@ -12,6 +12,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { captureOpener, restoreOpener, inertBackground } from '~/utils/modal-focus'
 
 export interface ModalProps {
   /** Accessible label for the dialog. */
@@ -30,6 +31,19 @@ export function Modal({ label, onClose, zIndex = 1000, children }: ModalProps) {
   // Locate the portal target after mount (guard SSR).
   useEffect(() => {
     setRoot(document.getElementById('modal-root')) // eslint-disable-line react-hooks/set-state-in-effect
+  }, [])
+
+  // Return focus to the opener on close, and make the page behind inert while
+  // open. Runs once on mount (not per onClose change), so the opener is
+  // captured before focus moves into the dialog. Release inert before
+  // refocusing, because an inert element cannot take focus.
+  useEffect(() => {
+    const opener = captureOpener()
+    const release = inertBackground(document.getElementById('modal-root'))
+    return () => {
+      release()
+      restoreOpener(opener)
+    }
   }, [])
 
   // Focus management + Escape + focus trap.
