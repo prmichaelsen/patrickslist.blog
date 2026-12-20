@@ -323,7 +323,13 @@ button {
 }
 
 .zine-search input::placeholder {
-  color: #888;
+  color: #666; /* 5.7:1 on the box's #fff; #888 was 3.5:1 */
+}
+
+/* The input has no outline of its own, so the whole box shows focus. */
+.zine-search:focus-within {
+  outline: 2px solid var(--fluo);
+  outline-offset: 3px;
 }
 
 /* ── Zine filter buttons ─────────────────────────────────────────────────── */
@@ -530,7 +536,7 @@ button {
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--fluo);
+  color: var(--ink); /* pink text on #fff is 3.4:1; the pink lives in the icon and underline */
   font-family: var(--font-sans);
   font-size: 12px;
   text-transform: uppercase;
@@ -656,4 +662,29 @@ button {
   font-size: 24px;
   margin: 0 0 14px;
   color: var(--ink);
+}
+
+.ai-badge-btn svg {
+  color: var(--fluo);
+}
+
+.ai-badge-btn span {
+  text-decoration: underline;
+  text-decoration-color: var(--fluo);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* ── Reduced motion ──────────────────────────────────────────────────────── */
+/* !important so it also beats inline transition and animation styles. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

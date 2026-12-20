@@ -55,7 +55,7 @@ export function AiBadgeRow({ state, showing, onShow, query }: Props) {
           {state === 'results' && (
             <button className="ai-badge-btn" onClick={onShow}>
               <SparklesIcon size={15} />
-              {showing ? 'Standard results' : 'Enhanced results'}
+              <span>{showing ? 'Standard results' : 'Enhanced results'}</span>
             </button>
           )}
           {state === 'empty' && (

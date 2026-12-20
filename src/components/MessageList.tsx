@@ -10,6 +10,7 @@ import React, { useEffect, useRef } from 'react'
 import { WELCOME_TEXT } from '~/lib/chat-storage'
 import { EXAMPLE_BADGES, renderTextWithRefs } from '~/lib/chat-render'
 import type { Message, RecRef } from '~/lib/chat-storage'
+import { scrollBehavior } from '~/utils/motion'
 
 export function MessageList({
   messages,
@@ -31,7 +32,7 @@ export function MessageList({
 
   // Scroll to bottom on new messages or when loading state changes
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    bottomRef.current?.scrollIntoView({ behavior: scrollBehavior() })
   }, [messages, loading])
 
   return (
