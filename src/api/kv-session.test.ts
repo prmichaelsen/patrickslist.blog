@@ -5,7 +5,7 @@
  *   Bug 2: non-atomic cost tracking safety margin (COST_CAP_SAFETY_FACTOR)
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { isRateLimited, addMonthlyCost, getMonthlyCost } from './kv-session'
 import { COST_CAP_SAFETY_FACTOR } from './constants'
 
@@ -32,57 +32,64 @@ function makeKv(initial: Record<string, string> = {}): KVNamespace & { calls: Kv
 
 // ── Bug 1: Rate-limit TTL must only be set on first touch ─────────────────────
 
-describe('isRateLimited — TTL first-touch-only', () => {
-  it('sets expirationTtl=600 on the first request', async () => {
+const NOW_S = 1_800_000_000
+const FUTURE = NOW_S + 300
+
+describe('isRateLimited — fixed window that always carries its expiry', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW_S * 1000) })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('opens a 600 s window on the first request', async () => {
     const kv = makeKv()
-    const limited = await isRateLimited(kv, '1.2.3.4')
-    expect(limited).toBe(false)
+    expect(await isRateLimited(kv, '1.2.3.4')).toBe(false)
     expect(kv.calls).toHaveLength(1)
-    expect(kv.calls[0].opts).toEqual({ expirationTtl: 600 })
-    expect(kv.calls[0].value).toBe('1')
+    expect(kv.calls[0].value).toBe(`1@${NOW_S + 600}`)
+    expect(kv.calls[0].opts).toEqual({ expiration: NOW_S + 600 })
   })
 
-  it('does NOT reset expirationTtl on subsequent writes (counts 2–9)', async () => {
-    // Simulate an existing counter at 3 — still below the limit
-    const kv = makeKv({ 'chat:rl:1.2.3.4': '3' })
-    const limited = await isRateLimited(kv, '1.2.3.4')
-    expect(limited).toBe(false)
-    expect(kv.calls).toHaveLength(1)
-    // No TTL option on a non-first write — the existing key retains its TTL
-    expect(kv.calls[0].opts).toBeUndefined()
-    expect(kv.calls[0].value).toBe('4')
+  it('keeps the same window end on later writes and never drops the expiration', async () => {
+    const kv = makeKv({ 'chat:rl:1.2.3.4': `3@${FUTURE}` })
+    expect(await isRateLimited(kv, '1.2.3.4')).toBe(false)
+    expect(kv.calls[0].value).toBe(`4@${FUTURE}`)
+    expect(kv.calls[0].opts).toEqual({ expiration: FUTURE })
   })
 
-  it('returns true when count is already at the cap (10)', async () => {
+  it('every write in a run of 10 carries an expiration (a put without one makes the key permanent)', async () => {
+    const kv = makeKv()
+    for (let i = 0; i < 10; i++) expect(await isRateLimited(kv, '5.5.5.5')).toBe(false)
+    expect(await isRateLimited(kv, '5.5.5.5')).toBe(true)
+    expect(kv.calls).toHaveLength(10)
+    for (const c of kv.calls) expect(c.opts?.expiration).toBe(NOW_S + 600)
+  })
+
+  it('returns true at the cap without writing', async () => {
+    const kv = makeKv({ 'chat:rl:1.2.3.4': `10@${FUTURE}` })
+    expect(await isRateLimited(kv, '1.2.3.4')).toBe(true)
+    expect(kv.calls).toHaveLength(0)
+  })
+
+  it('returns true above the cap', async () => {
+    const kv = makeKv({ 'chat:rl:1.2.3.4': `15@${FUTURE}` })
+    expect(await isRateLimited(kv, '1.2.3.4')).toBe(true)
+    expect(kv.calls).toHaveLength(0)
+  })
+
+  it('a window whose end has passed starts a new one', async () => {
+    const kv = makeKv({ 'chat:rl:1.2.3.4': `10@${NOW_S - 5}` })
+    expect(await isRateLimited(kv, '1.2.3.4')).toBe(false)
+    expect(kv.calls[0].value).toBe(`1@${NOW_S + 600}`)
+  })
+
+  it('a legacy plain count with no expiry (left behind by the old code) is treated as expired', async () => {
     const kv = makeKv({ 'chat:rl:1.2.3.4': '10' })
-    const limited = await isRateLimited(kv, '1.2.3.4')
-    expect(limited).toBe(true)
-    // Rate-limited path should NOT write to KV
-    expect(kv.calls).toHaveLength(0)
+    expect(await isRateLimited(kv, '1.2.3.4')).toBe(false)
+    expect(kv.calls[0].value).toBe(`1@${NOW_S + 600}`)
   })
 
-  it('returns true when count exceeds the cap', async () => {
-    const kv = makeKv({ 'chat:rl:1.2.3.4': '15' })
-    const limited = await isRateLimited(kv, '1.2.3.4')
-    expect(limited).toBe(true)
-    expect(kv.calls).toHaveLength(0)
-  })
-
-  it('allows up to 10 messages in sequence before blocking', async () => {
-    // Fresh KV — simulates 10 consecutive calls from same IP
-    const kv = makeKv()
-    for (let i = 0; i < 10; i++) {
-      const limited = await isRateLimited(kv, '5.5.5.5')
-      expect(limited).toBe(false)
-    }
-    // 11th call must be rate-limited
-    const limited = await isRateLimited(kv, '5.5.5.5')
-    expect(limited).toBe(true)
-    // First write had TTL; subsequent nine did not
-    expect(kv.calls[0].opts).toEqual({ expirationTtl: 600 })
-    for (let i = 1; i < 10; i++) {
-      expect(kv.calls[i].opts).toBeUndefined()
-    }
+  it('asks KV for an expiration at least 60 s ahead when the window is nearly over', async () => {
+    const kv = makeKv({ 'chat:rl:1.2.3.4': `2@${NOW_S + 10}` })
+    await isRateLimited(kv, '1.2.3.4')
+    expect(kv.calls[0].opts).toEqual({ expiration: NOW_S + 60 })
   })
 })
 

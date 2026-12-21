@@ -122,7 +122,7 @@ describe('handleSearchAi', () => {
 
   it('429 once an IP has made 20 uncached queries; cached hits are not counted', async () => {
     const { env, KV } = makeEnv()
-    await KV.put('search:rl:9.9.9.9', '20')
+    await KV.put('search:rl:9.9.9.9', `20@${Math.floor(Date.now() / 1000) + 300}`)
     await KV.put('search:v1:coffee', JSON.stringify([rec('cartel')]))
     const f = stubFetch(reply([rec('cartel')]))
     const withIp = (q: string) => new Request('https://patrickslist.blog/api/search-ai', {

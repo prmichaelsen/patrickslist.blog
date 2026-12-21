@@ -52,7 +52,31 @@ export async function addSessionCost(
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
 
-/** Returns true if rate-limited (more than 10 messages in 10 minutes). */
+/** Fixed window length for the per-IP counters, in seconds. */
+const RL_WINDOW_S = 600
+
+/**
+ * Parse a counter value of the form "<count>@<expiresAtEpochSeconds>".
+ * A missing key, a malformed value, or a plain legacy count (no expiry
+ * recorded) is a closed window: the count is 0.
+ */
+function parseCounter(val: string | null, nowS: number): { count: number; expiresAt: number } {
+  if (val) {
+    const m = /^(\d+)@(\d+)$/.exec(val)
+    if (m && parseInt(m[2], 10) > nowS) return { count: parseInt(m[1], 10), expiresAt: parseInt(m[2], 10) }
+  }
+  return { count: 0, expiresAt: 0 }
+}
+
+/**
+ * Returns true if rate-limited (more than `limit` messages in a fixed
+ * 10-minute window).
+ *
+ * The window end is stored in the value and every write passes it as an
+ * absolute `expiration`. A KV put replaces the whole entry, so a put with no
+ * expiration option drops the key's existing TTL; before this, the second
+ * message made the counter permanent and the IP stayed blocked for good.
+ */
 export async function isRateLimited(
   kv: KVNamespace,
   ip: string,
@@ -60,15 +84,12 @@ export async function isRateLimited(
   limit = 10,
 ): Promise<boolean> {
   const key   = `${prefix}${ip}`
-  const val   = await kv.get(key)
-  const count = val ? parseInt(val, 10) : 0
+  const nowS  = Math.floor(Date.now() / 1000)
+  const { count, expiresAt } = parseCounter(await kv.get(key), nowS)
   if (count >= limit) return true
-  // Increment. Only set expirationTtl on the first touch so the 600 s
-  // window is fixed at that moment and cannot be reset by subsequent
-  // writes. Without this guard a user spacing messages >600 s apart
-  // would have the counter expire and reset to 0, bypassing the cap.
-  const opts = count === 0 ? { expirationTtl: 600 } : undefined
-  await kv.put(key, String(count + 1), opts)
+  const windowEnd = expiresAt || nowS + RL_WINDOW_S
+  // KV rejects an expiration less than 60 s ahead.
+  await kv.put(key, `${count + 1}@${windowEnd}`, { expiration: Math.max(windowEnd, nowS + 60) })
   return false
 }
 

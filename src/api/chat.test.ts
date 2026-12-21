@@ -69,7 +69,7 @@ describe('handleChat guards', () => {
 
   it('429 when the IP is rate limited, with no gateway call', async () => {
     const { env, KV } = makeEnv()
-    await KV.put('chat:rl:9.9.9.9', '10')
+    await KV.put('chat:rl:9.9.9.9', `10@${Math.floor(Date.now() / 1000) + 300}`)
     const f = stubFetch(gatewayReply(OK_REPLY))
     const res = await handleChat(post({ message: 'hi' }), env, ctx)
     expect(res.status).toBe(429)
@@ -79,7 +79,7 @@ describe('handleChat guards', () => {
 
   it('checks the rate limit before Turnstile', async () => {
     const { env, KV } = makeEnv({ TURNSTILE_SECRET_KEY: 's' })
-    await KV.put('chat:rl:9.9.9.9', '10')
+    await KV.put('chat:rl:9.9.9.9', `10@${Math.floor(Date.now() / 1000) + 300}`)
     const f = stubFetch(gatewayReply(OK_REPLY))
     const res = await handleChat(post({ message: 'hi' }), env, ctx)
     expect(res.status).toBe(429)
