@@ -15,7 +15,28 @@ import {
   saveSession,
   clearStorage,
 } from './chat-storage'
+import { getTurnstileToken } from './turnstile'
 import type { Message, RecRef } from './chat-storage'
+
+interface ChatResponse {
+  reply?:           string
+  refs?:            RecRef[]
+  error?:           string
+  session_id?:      string
+  rate_limited?:    boolean
+  capped?:          boolean
+  session_capped?:  boolean
+  needs_turnstile?: boolean
+}
+
+async function postChat(text: string, messages: Message[], turnstileToken?: string): Promise<ChatResponse> {
+  const res = await fetch('/api/chat', {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(buildChatRequestBody({ text, messages, turnstileToken })),
+  })
+  return await res.json() as ChatResponse
+}
 
 export interface ChatState {
   messages:   Message[]
@@ -60,19 +81,18 @@ export function useChatState(): ChatState {
     setLoading(true)
 
     try {
-      const res = await fetch('/api/chat', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildChatRequestBody({ text, messages })),
-      })
-      const data = await res.json() as {
-        reply?:          string
-        refs?:           RecRef[]
-        error?:          string
-        session_id?:     string
-        rate_limited?:   boolean
-        capped?:         boolean
-        session_capped?: boolean
+      let data = await postChat(text, messages)
+      // A visitor with no server-issued session must pass Turnstile once.
+      if (data.needs_turnstile) {
+        let token: string | null = null
+        try { token = await getTurnstileToken() } catch { /* shown below */ }
+        if (!token) {
+          setError('Could not verify you are human. Reload the page and try again.')
+          setMessages(messages)
+          saveMessages(messages)
+          return
+        }
+        data = await postChat(text, messages, token)
       }
 
       if (data.session_id) {

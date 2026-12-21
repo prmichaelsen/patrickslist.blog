@@ -129,6 +129,7 @@ export function buildHistoryForSend(messages: StoredMessage[]): HistoryTurn[] {
 export interface ChatRequestBody {
   message: string
   history: HistoryTurn[]
+  turnstile_token?: string
 }
 
 /**
@@ -144,9 +145,11 @@ export interface ChatRequestBody {
 export function buildChatRequestBody(params: {
   text:     string
   messages: StoredMessage[]
+  turnstileToken?: string
 }): ChatRequestBody {
   return {
     message: params.text,
     history: buildHistoryForSend(params.messages),
+    ...(params.turnstileToken ? { turnstile_token: params.turnstileToken } : {}),
   }
 }

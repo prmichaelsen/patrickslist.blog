@@ -20,6 +20,22 @@ interface AiSearchRec {
   reason: string
 }
 
+const KV_KEY_MAX_BYTES = 512
+
+/**
+ * KV keys may be at most 512 bytes; the query cap is in characters, so a
+ * CJK query of 190 characters is 570 bytes. Short queries keep a readable
+ * key; longer ones use a SHA-256 hex digest of the normalized query.
+ */
+export async function searchCacheKey(norm: string): Promise<string> {
+  const readable = `${KV_SEARCH_PREFIX}${norm}`
+  const bytes    = new TextEncoder().encode(readable)
+  if (bytes.length <= KV_KEY_MAX_BYTES) return readable
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm))
+  const hex    = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+  return `${KV_SEARCH_PREFIX}sha256:${hex}`
+}
+
 export async function handleSearchAi(
   request: Request,
   env:     Env,
@@ -39,10 +55,12 @@ export async function handleSearchAi(
 
   // Normalize: lowercase, collapse whitespace
   const norm     = rawQuery.toLowerCase().replace(/\s+/g, ' ')
-  const cacheKey = `${KV_SEARCH_PREFIX}${norm}`
+  const cacheKey = await searchCacheKey(norm)
 
-  // Check KV cache first (24h TTL)
-  const cached = await env.KV.get(cacheKey)
+  // Check KV cache first (24h TTL). A KV failure must not turn a search
+  // into a 500: treat it as a cache miss.
+  let cached: string | null = null
+  try { cached = await env.KV.get(cacheKey) } catch (e) { console.error('[search-ai] kv get failed:', e) }
   if (cached) {
     try {
       const recs = JSON.parse(cached) as AiSearchRec[]
@@ -129,7 +147,9 @@ Rules:
 
   // Cache ONLY when parse succeeded (genuine empty "nothing matches" is fine to cache)
   if (parsedOk) {
-    await env.KV.put(cacheKey, JSON.stringify(aiRecs), { expirationTtl: KV_SEARCH_TTL_S })
+    try {
+      await env.KV.put(cacheKey, JSON.stringify(aiRecs), { expirationTtl: KV_SEARCH_TTL_S })
+    } catch (e) { console.error('[search-ai] kv put failed:', e) }
   }
 
   return json({ recs: aiRecs, cached: false })

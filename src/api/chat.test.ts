@@ -234,6 +234,21 @@ describe('handleChat gateway call', () => {
     expect(existing.headers.get('Set-Cookie')).toBeNull()
   })
 
+  it('sets the cookie for a new session on the capped and gateway-error paths too', async () => {
+    const cookie = /^pl_session=[0-9a-f]{32}/
+    const capped = makeEnv()
+    await capped.KV.put(`chat:monthly_cost:${MONTH}`, '1000')
+    const r1 = await handleChat(post({ message: 'hi' }), capped.env, ctx)
+    expect((await r1.json() as { capped: boolean }).capped).toBe(true)
+    expect(r1.headers.get('Set-Cookie')).toMatch(cookie)
+
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    stubFetch(new Error('network down'))
+    const r2 = await handleChat(post({ message: 'hi' }), makeEnv().env, ctx)
+    expect(r2.status).toBe(503)
+    expect(r2.headers.get('Set-Cookie')).toMatch(cookie)
+  })
+
   it('returns a friendly reply, never raw JSON, when the output is truncated', async () => {
     const { env } = makeEnv()
     vi.spyOn(console, 'log').mockImplementation(() => {})

@@ -26,6 +26,34 @@ const reply = (recs: unknown[]) => gatewayReply(JSON.stringify({ recs }))
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
+describe('handleSearchAi multibyte query', () => {
+  it('a 190-character CJK query (570 bytes) is served, cached under a hashed key', async () => {
+    const { env, KV } = makeEnv()
+    stubFetch(reply([rec('cartel')]))
+    const res = await handleSearchAi(post({ query: '日'.repeat(190) }), env)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ recs: [rec('cartel')], cached: false })
+    const key = KV.puts.map(p => p.key).find(k => k.startsWith('search:v1:'))!
+    expect(new TextEncoder().encode(key).length).toBeLessThanOrEqual(512)
+    expect(key).toMatch(/^search:v1:sha256:[0-9a-f]{64}$/)
+    stubFetch(reply([]))
+    const again = await (await handleSearchAi(post({ query: '日'.repeat(190) }), env)).json()
+    expect(again).toEqual({ recs: [rec('cartel')], cached: true })
+  })
+
+  it('a KV read that throws is a cache miss, not a 500', async () => {
+    const { env, KV } = makeEnv()
+    const realGet = KV.get.bind(KV) as (k: string) => Promise<string | null>
+    KV.get = (async (k: string) => {
+      if (k.startsWith('search:v1:')) throw new Error('KV GET failed: 414')
+      return realGet(k)
+    }) as never
+    stubFetch(reply([rec('cartel')]))
+    const res = await handleSearchAi(post({ query: 'good coffee' }), env)
+    expect(res.status).toBe(200)
+  })
+})
+
 describe('handleSearchAi', () => {
   it('503 when disabled, 405 on GET, 400 on bad JSON', async () => {
     expect((await handleSearchAi(post({ query: 'coffee' }), makeEnv({ CHAT_ENABLED: '0' }).env)).status).toBe(503)

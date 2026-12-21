@@ -74,6 +74,12 @@ export async function handleChat(
     await registerSession(env.KV, sessionId)
   }
 
+  // A session registered on this request must reach the browser on every
+  // response, including capped and gateway-error ones. Otherwise the visitor
+  // is a new session on the next message and must pass Turnstile again.
+  const responseHeaders = new Headers()
+  if (isNewSession) responseHeaders.set('Set-Cookie', sessionCookie(sessionId, isSecure))
+
   const monthlyCapUsd = parseFloat(env.MONTHLY_SPEND_CAP_USD ?? String(DEFAULT_MONTHLY_CAP))
   // Enforce at 90 % of cap to absorb KV read-then-write race (COST_CAP_SAFETY_FACTOR)
   const enforceCapUsd = monthlyCapUsd * COST_CAP_SAFETY_FACTOR
@@ -82,7 +88,7 @@ export async function handleChat(
     return json({
       reply: 'The chat is resting until next month — the monthly budget has been reached. In the meantime, browse the full list!',
       session_id: sessionId, capped: true,
-    })
+    }, 200, responseHeaders)
   }
 
   const sessionCostSoFar = await getSessionCost(env.KV, sessionId)
@@ -90,7 +96,7 @@ export async function handleChat(
     return json({
       reply: "This session has used its share of the AI budget. Browse the full list to find what you're looking for!",
       session_id: sessionId, session_capped: true,
-    })
+    }, 200, responseHeaders)
   }
 
   const recs = await listAllForChat(env.DB)
@@ -126,7 +132,7 @@ Rules:
     gatewayResult = await callGateway(env.GATEWAY_TOKEN, systemPrompt, message, 1500, prior)
   } catch (fetchErr) {
     console.error('[chat] gateway call failed:', fetchErr)
-    return json({ error: 'Chat temporarily unavailable. Try again shortly.', retry: true }, 503)
+    return json({ error: 'Chat temporarily unavailable. Try again shortly.', retry: true }, 503, responseHeaders)
   }
 
   if (gatewayResult.stopReason === 'max_tokens') {
@@ -149,9 +155,6 @@ Rules:
     addMonthlyCost(env.KV, costUsd),
     addSessionCost(env.KV, sessionId, costUsd),
   ])
-
-  const responseHeaders = new Headers()
-  if (isNewSession) responseHeaders.set('Set-Cookie', sessionCookie(sessionId, isSecure))
 
   return json({ reply, refs, session_id: sessionId, cost_usd: costUsd, input_tokens: inputTokens, output_tokens: outputTokens }, 200, responseHeaders)
 }
