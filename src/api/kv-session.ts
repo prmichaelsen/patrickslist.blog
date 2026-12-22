@@ -26,10 +26,18 @@ export async function getMonthlyCost(kv: KVNamespace): Promise<number> {
 }
 
 export async function addMonthlyCost(kv: KVNamespace, amount: number): Promise<void> {
-  const key     = `${KV_MONTHLY_COST}:${monthKey()}`
-  const current = await getMonthlyCost(kv)
-  // TTL 60 days so old months expire
-  await kv.put(key, String(current + amount), { expirationTtl: 60 * 24 * 3600 })
+  const key = `${KV_MONTHLY_COST}:${monthKey()}`
+  // Best effort: KV refuses a second write to one key within a second, and
+  // the gateway call is already paid for, so a dropped increment must not
+  // turn into a 500 that loses the visitor's reply. The 90% safety factor on
+  // the cap absorbs a missed increment.
+  try {
+    const current = await getMonthlyCost(kv)
+    // TTL 60 days so old months expire
+    await kv.put(key, String(current + amount), { expirationTtl: 60 * 24 * 3600 })
+  } catch (err) {
+    console.warn('addMonthlyCost: dropped increment', err)
+  }
 }
 
 // ── Per-session cost tracking ─────────────────────────────────────────────────
@@ -44,10 +52,14 @@ export async function addSessionCost(
   sessionId: string,
   amount: number,
 ): Promise<void> {
-  const key     = `${KV_SESSION_PREFIX}${sessionId}`
-  const current = await getSessionCost(kv, sessionId)
-  // 30-day session TTL
-  await kv.put(key, String(current + amount), { expirationTtl: 30 * 24 * 3600 })
+  const key = `${KV_SESSION_PREFIX}${sessionId}`
+  try {
+    const current = await getSessionCost(kv, sessionId)
+    // 30-day session TTL
+    await kv.put(key, String(current + amount), { expirationTtl: 30 * 24 * 3600 })
+  } catch (err) {
+    console.warn('addSessionCost: dropped increment', err)
+  }
 }
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────

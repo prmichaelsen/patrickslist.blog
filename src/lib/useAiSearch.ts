@@ -78,7 +78,9 @@ export function useAiSearch(query: string) {
           capped?: boolean
           cached?: boolean
         }
-        if (data.capped) {
+        // A failed or limited response still carries `recs: []`, so check the
+        // status and the error field before treating the list as an answer.
+        if (data.capped || !res.ok || data.error) {
           setState('error')
         } else if (data.recs) {
           aiCache.set(n, data.recs)

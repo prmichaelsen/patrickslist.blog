@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { isRateLimited, addMonthlyCost, getMonthlyCost } from './kv-session'
+import { isRateLimited, addMonthlyCost, addSessionCost, getMonthlyCost } from './kv-session'
 import { COST_CAP_SAFETY_FACTOR } from './constants'
 
 // ── Minimal KV mock ───────────────────────────────────────────────────────────
@@ -131,5 +131,19 @@ describe('addMonthlyCost + getMonthlyCost', () => {
     await addMonthlyCost(kv, 0.002)
     const total = await getMonthlyCost(kv)
     expect(total).toBeCloseTo(0.003)
+  })
+})
+
+// ── Cost writes are best effort ───────────────────────────────────────────────
+
+describe('cost writes do not throw when KV refuses a put', () => {
+  it('addMonthlyCost and addSessionCost swallow a KV write error', async () => {
+    const kv = makeKv()
+    kv.put = async () => { throw new Error('KV PUT failed: 429 Too Many Requests') }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await expect(addMonthlyCost(kv, 0.001)).resolves.toBeUndefined()
+    await expect(addSessionCost(kv, 'abc', 0.001)).resolves.toBeUndefined()
+    expect(warn).toHaveBeenCalledTimes(2)
+    warn.mockRestore()
   })
 })
