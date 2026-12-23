@@ -3,6 +3,45 @@
 Patrick's list of favorite places near Priest & University in Tempe, AZ.
 Built on TanStack Start SSR + Cloudflare Workers + D1 + KV.
 
+## HTTP endpoints
+
+Handled in `src/worker.ts` and `src/api-handler.ts`:
+
+| Route                           | Method | What it does                                   |
+|---------------------------------|--------|------------------------------------------------|
+| `/api/health`                   | GET    | `{ok, db}` after a `SELECT 1` on D1            |
+| `/api/recommendations`          | GET    | list; filters `category`, `tag`, `q`           |
+| `/api/recommendations/:slug`    | GET    | one place                                      |
+| `/api/categories`               | GET    | categories with counts                         |
+| `/api/chat`                     | POST   | Ask Pat (costs money; see caps below)          |
+| `/api/search-ai`                | POST   | AI search (costs money; see limits below)      |
+| `/api/admin/og-regen`           | POST   | delete a cached OG image; needs `WRITE_TOKEN`  |
+| `/og/*`, `/og-render/*`         | GET    | share images (next section)                    |
+| `/sitemap.xml`, `/robots.txt`   | GET    | built from D1 / static                         |
+
+## Secrets, caps and rate limits
+
+Worker secrets and vars (`worker-configuration.d.ts`):
+
+- `GATEWAY_TOKEN` — token for the AI gateway at `gateway.reflecttech.ai`.
+- `CHAT_ENABLED` — `1` turns on `/api/chat`; anything else disables it.
+- `MONTHLY_SPEND_CAP_USD` — monthly AI cap; default $50
+  (`DEFAULT_MONTHLY_CAP` in `src/api/constants.ts`). Enforced at 90% of
+  the cap because KV cannot do atomic increments.
+- `TURNSTILE_SECRET_KEY` — server side of Cloudflare Turnstile. The
+  site key is public and lives in `src/lib/turnstile.ts`.
+- `WRITE_TOKEN` — bearer token for admin endpoints.
+- `GOOGLE_MAPS_KEY` — place maps embed.
+
+Limits the code enforces (keep them when changing the AI paths):
+
+- Ask Pat: a visitor with no server-issued session must pass an
+  invisible Turnstile check; the server answers `400 needs_turnstile`
+  until a token arrives.
+- $1 per anonymous session (`SESSION_CAP`).
+- AI search: 20 uncached searches per IP per 10 minutes
+  (`SEARCH_RL_LIMIT`); results cached 24 hours in KV.
+
 ## OG share images
 
 Share images are generated via Cloudflare Browser Rendering and cached
@@ -90,15 +129,19 @@ node scripts/places-check.mjs flag-closure <slug> \
 ```
 
 The weekly checker track (`patrickslist-validator`) calls these
-subcommands. It never runs raw SQL or deploys code.
+subcommands and runs no SQL of its own. The script builds the SQL
+itself, with values escaped by `esc()` in
+`src/utils/places-check-helpers.ts`. The track never deploys code.
 
 ## Code structure
 
 ```
 src/
   api/            per-route API handlers (chat.ts, search.ts)
-                  + shared helpers (gateway.ts, kv-session.ts, constants.ts)
-  api-handler.ts  thin dispatcher — imports from src/api/, delegates
+                  + shared helpers (gateway.ts, kv-session.ts, constants.ts,
+                  outdoors-guidance.ts)
+  api-handler.ts  /api/* router — health, recommendations and categories
+                  inline (D1 queries); chat and search delegate to src/api/
   components/     one React component per file (PascalCase.tsx)
                   AiBadgeRow  — AI search badge row
                   Chat        — floating / docked chat panel (Ask Pat)
@@ -118,10 +161,13 @@ src/
                   chat-render.tsx   — text rendering helpers, example badges
                   chat-storage.ts   — localStorage types, load/save helpers
                   search.ts         — Fuse.js index builder + search runner
+                  turnstile.ts      — Turnstile widget loader + token fetch
                   useAiSearch.ts    — AI search hook (debounce, cache, state)
                   useChatState.ts   — chat state hook (send, persist, new chat)
   routes/         file-based routes — thin: loader, head/meta, component composition
-  utils/          shared server + edge helpers (db, seo, types, chat-history, …)
+  utils/          shared server + edge helpers: db, seo, types, serverFns,
+                  chat-history, parse-chat-response, places-check-helpers,
+                  modal-lock, modal-focus, motion
   data/           static data (synonyms, seed content)
   styles/         CSS (styles.css + component-area partials)
 ```

@@ -2,9 +2,13 @@
  * API dispatcher for /api/* routes.
  * Runs in the Cloudflare Workers edge runtime.
  *
- * Thin router — route implementations live in src/api/:
+ * Router. Handled inline with D1 queries:
+ *   GET /api/health, /api/recommendations, /api/recommendations/:slug,
+ *   GET /api/categories
+ * Delegated to src/api/:
  *   chat.ts     POST /api/chat
  *   search.ts   POST /api/search-ai
+ * (POST /api/admin/og-regen is routed in src/worker.ts.)
  */
 
 import { listRecommendations, getRecommendation, categoryCounts } from './utils/db'

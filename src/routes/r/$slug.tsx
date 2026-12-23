@@ -34,7 +34,10 @@ export const Route = createFileRoute('/r/$slug')({
       }
     }
     return {
-      meta: seo({ title: "Not found — Patrick's List" }),
+      meta: [
+        ...seo({ title: "Not found — Patrick's List" }),
+        { name: 'robots', content: 'noindex' },
+      ],
     }
   },
   loader: async ({ params }): Promise<DetailLoaderData> => {
