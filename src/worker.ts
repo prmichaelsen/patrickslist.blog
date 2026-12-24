@@ -5,6 +5,7 @@
 import serverEntry from '@tanstack/react-start/server-entry'
 import { handleApi } from './api-handler'
 import { handleOgImage, handleOgRenderPage, handleOgRegen } from './og-handler'
+import { listPublishedSlugs } from './utils/db'
 
 declare global {
   // Module-scope env set before each request so server functions can read it.
@@ -24,10 +25,7 @@ const STATIC_PAGES: Array<{ loc: string; changefreq: string; priority: string }>
 
 /** Build and return a sitemap.xml response, querying D1 for published recs. */
 async function handleSitemap(env: Env): Promise<Response> {
-  // Query all published recs: slug + updated_at
-  const { results } = await env.DB.prepare(
-    `SELECT slug, updated_at FROM recommendations WHERE status = 'published' ORDER BY published_at DESC`,
-  ).all<{ slug: string; updated_at: number }>()
+  const results = await listPublishedSlugs(env.DB)
 
   const todayIso = new Date().toISOString().slice(0, 10)
 
@@ -102,6 +100,8 @@ export function withSecurityHeaders(res: Response): Response {
   out.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   out.headers.set('X-Frame-Options', 'SAMEORIGIN')
   out.headers.set('Strict-Transport-Security', 'max-age=31536000')
+  // Unknown paths render the generic not-found page, which has no robots meta.
+  if (res.status === 404) out.headers.set('X-Robots-Tag', 'noindex')
   return out
 }
 

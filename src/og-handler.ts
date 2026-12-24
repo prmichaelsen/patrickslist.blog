@@ -32,6 +32,7 @@
 
 import puppeteer from '@cloudflare/puppeteer'
 import { renderHomeCard, renderPlaceCard } from './og-render'
+import { getPublishedCardData, getPublishedUpdatedAt } from './utils/db'
 
 const SITE_ORIGIN = 'https://patrickslist.blog'
 const KV_OG_TTL_S = 30 * 24 * 3600 // 30 days
@@ -117,10 +118,7 @@ export async function handleOgRenderPage(url: URL, env: Env): Promise<Response> 
   const slugMatch = path.match(/^\/og-render\/r\/([^/]+)$/)
   if (slugMatch) {
     const slug = slugMatch[1]
-    const rec = await env.DB
-      .prepare(`SELECT name, category, excerpt, address FROM recommendations WHERE slug = ? AND status = 'published'`)
-      .bind(slug)
-      .first<{ name: string; category: string; excerpt: string | null; address: string | null }>()
+    const rec = await getPublishedCardData(env.DB, slug)
 
     if (!rec) {
       return new Response('Place not found', { status: 404 })
@@ -164,12 +162,9 @@ export async function handleOgImage(
   // (security audit 2026-12-19, finding 3).
   let v: string
   try {
-    const row = await env.DB
-      .prepare(`SELECT updated_at FROM recommendations WHERE slug = ? AND status = 'published'`)
-      .bind(slug)
-      .first<{ updated_at: number }>()
-    if (!row) return fetchStaticHomePng(env)
-    v = String(row.updated_at)
+    const updatedAt = await getPublishedUpdatedAt(env.DB, slug)
+    if (updatedAt === null) return fetchStaticHomePng(env)
+    v = String(updatedAt)
   } catch (err) {
     console.error('[og-handler] slug lookup failed:', err)
     return fetchStaticHomePng(env)

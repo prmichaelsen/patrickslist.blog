@@ -14,6 +14,7 @@
 import { listRecommendations, getRecommendation, categoryCounts } from './utils/db'
 import { handleChat } from './api/chat'
 import { handleSearchAi } from './api/search'
+import { json, err } from './api/http'
 
 // ── Response helpers ──────────────────────────────────────────────────────────
 
@@ -30,16 +31,6 @@ function corsHeaders(origin: string | null): Headers {
   h.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
   h.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   return h
-}
-
-function json(data: unknown, status = 200, extraHeaders?: Headers): Response {
-  const h = new Headers(extraHeaders)
-  h.set('Content-Type', 'application/json')
-  return new Response(JSON.stringify(data), { status, headers: h })
-}
-
-function err(message: string, status: number): Response {
-  return json({ error: message }, status)
 }
 
 // ── Route dispatcher ──────────────────────────────────────────────────────────

@@ -9,6 +9,8 @@
  * at /og-render/* before TanStack Start gets a chance.
  */
 
+import { CATEGORY_LABELS } from './utils/types'
+
 export interface PlaceCardData {
   name:     string
   category: string
@@ -17,17 +19,6 @@ export interface PlaceCardData {
 }
 
 const FONTS = `https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Special+Elite&family=Archivo+Black&display=swap`
-
-const CATEGORY_LABELS: Record<string, string> = {
-  food:          'Food',
-  drink:         'Drink',
-  coffee:        'Coffee',
-  shopping:      'Shopping',
-  services:      'Services',
-  entertainment: 'Entertainment',
-  outdoors:      'Outdoors',
-  other:         'Other',
-}
 
 const SHARED_CSS = `
 *{box-sizing:border-box;margin:0;padding:0}

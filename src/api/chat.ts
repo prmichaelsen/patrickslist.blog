@@ -8,24 +8,17 @@ import { sanitizeHistory } from '~/utils/chat-history'
 import { callGateway } from './gateway'
 import { outdoorsGuidance } from './outdoors-guidance'
 import {
-  getMonthlyCost, addMonthlyCost,
+  addMonthlyCost,
   getSessionCost, addSessionCost,
   isRateLimited,
   extractSessionId, generateSessionId, sessionCookie,
   isKnownSession, registerSession,
   verifyTurnstile,
 } from './kv-session'
-import { DEFAULT_MONTHLY_CAP, SESSION_CAP, COST_CAP_SAFETY_FACTOR } from './constants'
-
-function json(data: unknown, status = 200, extraHeaders?: Headers): Response {
-  const h = new Headers(extraHeaders)
-  h.set('Content-Type', 'application/json')
-  return new Response(JSON.stringify(data), { status, headers: h })
-}
-
-function err(message: string, status: number): Response {
-  return json({ error: message }, status)
-}
+import { SESSION_CAP } from './constants'
+import { json, err } from './http'
+import { checkMonthlyBudget } from './spend-guard'
+import { chatContext } from './rec-context'
 
 export async function handleChat(
   request: Request,
@@ -80,11 +73,8 @@ export async function handleChat(
   const responseHeaders = new Headers()
   if (isNewSession) responseHeaders.set('Set-Cookie', sessionCookie(sessionId, isSecure))
 
-  const monthlyCapUsd = parseFloat(env.MONTHLY_SPEND_CAP_USD ?? String(DEFAULT_MONTHLY_CAP))
-  // Enforce at 90 % of cap to absorb KV read-then-write race (COST_CAP_SAFETY_FACTOR)
-  const enforceCapUsd = monthlyCapUsd * COST_CAP_SAFETY_FACTOR
-  const monthlyCost   = await getMonthlyCost(env.KV)
-  if (monthlyCost >= enforceCapUsd) {
+  const { exceeded, monthlyCost } = await checkMonthlyBudget(env)
+  if (exceeded) {
     return json({
       reply: 'The chat is resting until next month — the monthly budget has been reached. In the meantime, browse the full list!',
       session_id: sessionId, capped: true,
@@ -100,13 +90,7 @@ export async function handleChat(
   }
 
   const recs = await listAllForChat(env.DB)
-  const listContext = recs.map(r =>
-    `[${r.category.toUpperCase()}] ${r.name}${r.address ? ` — ${r.address}` : ''}` +
-    `\nSlug: ${r.slug}` +
-    (r.tags?.length ? `\nTags: ${r.tags.join(', ')}` : '') +
-    (r.excerpt  ? `\nSummary: ${r.excerpt}` : '') +
-    (r.body_md  ? `\nNotes: ${r.body_md.slice(0, 300)}` : ''),
-  ).join('\n\n')
+  const listContext = chatContext(recs)
 
   const systemPrompt = `You are Patrick's neighborhood guide for the Priest & University area in Tempe, Arizona. Answer questions about local food, drink, coffee, shopping, and other places using ONLY the recommendations list below — never make up places or information not in the list.
 

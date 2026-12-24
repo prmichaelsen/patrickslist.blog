@@ -139,7 +139,8 @@ itself, with values escaped by `esc()` in
 src/
   api/            per-route API handlers (chat.ts, search.ts)
                   + shared helpers (gateway.ts, kv-session.ts, constants.ts,
-                  outdoors-guidance.ts)
+                  outdoors-guidance.ts, http.ts, spend-guard.ts,
+                  rec-context.ts)
   api-handler.ts  /api/* router — health, recommendations and categories
                   inline (D1 queries); chat and search delegate to src/api/
   components/     one React component per file (PascalCase.tsx)
@@ -150,6 +151,7 @@ src/
                   Layout      — page wrapper + header
                   MessageList — chat message list with auto-scroll
                   Modal       — generic overlay (mobile sheet / desktop modal)
+                  PanelResizeHandle — drag handle of the docked chat panel
                   RecCard     — recommendation card
                   RecDetail   — recommendation detail panel (used in chat)
                   RecGrid     — results card grid
@@ -164,6 +166,8 @@ src/
                   turnstile.ts      — Turnstile widget loader + token fetch
                   useAiSearch.ts    — AI search hook (debounce, cache, state)
                   useChatState.ts   — chat state hook (send, persist, new chat)
+                  usePanelResize.ts — docked panel width (drag, keys, storage)
+                  useRecOverlay.ts  — rec detail overlay opened from chat
   routes/         file-based routes — thin: loader, head/meta, component composition
   utils/          shared server + edge helpers: db, seo, types, serverFns,
                   chat-history, parse-chat-response, places-check-helpers,

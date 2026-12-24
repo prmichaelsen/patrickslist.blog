@@ -11,7 +11,7 @@
 // Desktop (>=1024px): renders correctly but the site-level Chat component
 // shows the docked panel instead, so desktop users won't normally land here.
 
-import React, { useState, useRef, useEffect } from 'react'
+import React from 'react'
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { ChevronDown } from 'lucide-react'
 import { Modal } from '~/components/Modal'
@@ -19,8 +19,7 @@ import { RecDetailContent } from '~/components/RecDetail'
 import { MessageList } from '~/components/MessageList'
 import { Composer } from '~/components/Composer'
 import { useChatState } from '~/lib/useChatState'
-import { fetchRec } from '~/lib/chat-storage'
-import type { OpenRecData } from '~/lib/chat-storage'
+import { useRecOverlay } from '~/lib/useRecOverlay'
 
 export const Route = createFileRoute('/ask')({
   head: () => ({ meta: [{ title: "Ask Pat — Patrick's List" }] }),
@@ -33,34 +32,13 @@ function AskPage() {
 
   const { messages, input, setInput, loading, error, send, handleNewChat } = useChatState()
 
-  // Rec detail overlay state
-  const [openRecData, setOpenRecData] = useState<OpenRecData | null>(null)
-
-  // Browser back button: close rec detail first if open
-  const openRecDataRef = useRef<OpenRecData | null>(null)
-  useEffect(() => { openRecDataRef.current = openRecData }, [openRecData])
-  useEffect(() => {
-    function onPop() { if (openRecDataRef.current) setOpenRecData(null) }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [])
+  const { openRecData, handleOpenRec } = useRecOverlay()
 
   function handleClose() {
     if (router.history.length > 1) {
       router.history.back()
     } else {
       void navigate({ to: '/' })
-    }
-  }
-
-  async function handleOpenRec(slug: string, name: string) {
-    setOpenRecData({ slug, name, rec: null, loading: true, error: false })
-    history.pushState({ layer: 'rec', slug }, '')
-    try {
-      const rec = await fetchRec(slug)
-      setOpenRecData({ slug, name, rec, loading: false, error: false })
-    } catch {
-      setOpenRecData({ slug, name, rec: null, loading: false, error: true })
     }
   }
 

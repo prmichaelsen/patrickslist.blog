@@ -4,15 +4,11 @@
 
 import { listAllForChat } from '~/utils/db'
 import { callGateway } from './gateway'
-import { getMonthlyCost, addMonthlyCost, isRateLimited } from './kv-session'
-import { DEFAULT_MONTHLY_CAP, KV_SEARCH_PREFIX, KV_SEARCH_TTL_S, KV_SEARCH_RL_PREFIX, SEARCH_RL_LIMIT, COST_CAP_SAFETY_FACTOR } from './constants'
-
-function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
-}
+import { addMonthlyCost, isRateLimited } from './kv-session'
+import { KV_SEARCH_PREFIX, KV_SEARCH_TTL_S, KV_SEARCH_RL_PREFIX, SEARCH_RL_LIMIT } from './constants'
+import { json } from './http'
+import { checkMonthlyBudget } from './spend-guard'
+import { searchContext } from './rec-context'
 
 interface AiSearchRec {
   slug:   string
@@ -75,21 +71,12 @@ export async function handleSearchAi(
     return json({ recs: [], cached: false, error: 'rate_limited' }, 429)
   }
 
-  // Monthly cap check (shared with chat). Enforce at 90 % of cap to
-  // absorb KV read-then-write race (COST_CAP_SAFETY_FACTOR).
-  const monthlyCapUsd = parseFloat(env.MONTHLY_SPEND_CAP_USD ?? String(DEFAULT_MONTHLY_CAP))
-  const enforceCapUsd = monthlyCapUsd * COST_CAP_SAFETY_FACTOR
-  const monthlyCost   = await getMonthlyCost(env.KV)
-  if (monthlyCost >= enforceCapUsd) return json({ recs: [], cached: false, capped: true })
+  // Monthly cap, shared with chat.
+  const { exceeded, monthlyCost } = await checkMonthlyBudget(env)
+  if (exceeded) return json({ recs: [], cached: false, capped: true })
 
   const recs = await listAllForChat(env.DB)
-  const listContext = recs.map(r =>
-    `Slug: ${r.slug} | ${r.category.toUpperCase()} | ${r.name}` +
-    (r.address ? ` — ${r.address}` : '') +
-    (r.excerpt  ? ` | ${r.excerpt}` : '') +
-    (r.tags?.length ? ` | Tags: ${r.tags.join(', ')}` : '') +
-    (r.body_md  ? `\n  Notes: ${r.body_md.slice(0, 200)}` : ''),
-  ).join('\n')
+  const listContext = searchContext(recs)
 
   const systemPrompt = `You are a smart search engine for Patrick's neighborhood recommendations near Priest & University, Tempe AZ.
 

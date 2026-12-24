@@ -14,3 +14,10 @@ describe('withSecurityHeaders', () => {
     expect(res.headers.get('Strict-Transport-Security')).toContain('max-age=')
   })
 })
+
+describe('withSecurityHeaders noindex', () => {
+  it('marks a 404 page noindex and leaves other pages indexable', () => {
+    expect(withSecurityHeaders(new Response('x', { status: 404 })).headers.get('X-Robots-Tag')).toBe('noindex')
+    expect(withSecurityHeaders(new Response('x')).headers.get('X-Robots-Tag')).toBeNull()
+  })
+})
