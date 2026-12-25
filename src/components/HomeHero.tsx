@@ -10,13 +10,15 @@ export function HomeHero() {
     /*
      * overflowX:clip clips the .halftone-circle that extends right:-30px
      * without creating a scroll container (safe for sticky header).
+     * containerType lets the title size from this column, not only the window,
+     * so the docked chat panel can't cut it off.
      */
-    <section style={{ position: 'relative', padding: '24px 0 36px', overflowX: 'clip' }}>
+    <section style={{ position: 'relative', padding: '24px 0 36px', overflowX: 'clip', containerType: 'inline-size' }}>
       <div className="halftone-circle" aria-hidden="true" />
       <h1 style={{
         fontFamily:    'var(--font-display)',
         fontWeight:    400,
-        fontSize:      'clamp(64px, 19vw, 190px)',
+        fontSize:      'clamp(64px, min(19vw, 21cqi), 190px)',
         lineHeight:    0.86,
         margin:        0,
         transform:     'rotate(-3deg)',

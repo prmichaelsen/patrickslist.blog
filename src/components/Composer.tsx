@@ -62,7 +62,7 @@ export function Composer({
         value={value}
         onChange={handleChange}
         onKeyDown={handleKey}
-        placeholder="Ask anything about the neighborhood…"
+        placeholder="Ask about the area…"
         disabled={loading}
         aria-label="Chat message"
         className="chat-composer-textarea"

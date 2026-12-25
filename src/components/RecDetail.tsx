@@ -94,50 +94,64 @@ export function RecDetailContent({
 
       {/* Body */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '20px 16px' }}>
-        {data.loading && (
-          <p style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>Loading…</p>
-        )}
-        {data.error && (
-          <p style={{ color: 'var(--warn)', fontSize: '0.9rem' }}>
-            Could not load place details.
-          </p>
-        )}
+        {/* Readable column: the overlay is full width on wide screens. */}
+        <div style={{ maxWidth: '72ch', margin: '0 auto' }}>
+          {data.loading && (
+            <p style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>Loading…</p>
+          )}
+          {data.error && (
+            <p style={{ color: 'var(--warn)', fontSize: '0.9rem' }}>
+              Could not load place details.
+            </p>
+          )}
 
-        {rec && !data.loading && (
-          <>
-            {rec.body_md && rec.body_md.trim() && (
-              <div style={{ marginBottom: '16px' }}>
-                {rec.body_md.split(/\n\n+/).map(p => p.trim()).filter(Boolean).map((para, i) => (
-                  <p
-                    key={i}
-                    style={{
-                      margin:     '0 0 10px',
-                      lineHeight: 1.65,
-                      color:      'var(--ink)',
-                      fontSize:   '0.95rem',
-                      fontFamily: 'var(--font-reading)',
-                    }}
-                  >
-                    {para}
-                  </p>
-                ))}
-              </div>
-            )}
+          {rec && !data.loading && (
+            <>
+              {rec.body_md && rec.body_md.trim() && (
+                <div style={{ marginBottom: '16px' }}>
+                  {rec.body_md.split(/\n\n+/).map(p => p.trim()).filter(Boolean).map((para, i) => (
+                    <p
+                      key={i}
+                      style={{
+                        margin:     '0 0 10px',
+                        lineHeight: 1.65,
+                        color:      'var(--ink)',
+                        fontSize:   '0.95rem',
+                        fontFamily: 'var(--font-reading)',
+                      }}
+                    >
+                      {para}
+                    </p>
+                  ))}
+                </div>
+              )}
 
-            {rec.address && (
-              <div style={{
-                display:      'flex',
-                gap:          '6px',
-                alignItems:   'flex-start',
-                marginBottom: '12px',
-                fontSize:     '0.875rem',
-                color:        'var(--muted)',
-              }}>
-                <PinIcon />
-                {rec.address}
-              </div>
-            )}
+              {rec.address && (
+                <div style={{
+                  display:      'flex',
+                  gap:          '6px',
+                  alignItems:   'flex-start',
+                  marginBottom: '12px',
+                  fontSize:     '0.875rem',
+                  color:        'var(--muted)',
+                }}>
+                  <PinIcon />
+                  {rec.address}
+                </div>
+              )}
 
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'var(--balance)', fontSize: '0.875rem' }}
+              >
+                Open in Google Maps
+              </a>
+            </>
+          )}
+
+          {!rec && !data.loading && !data.error && (
             <a
               href={mapsUrl}
               target="_blank"
@@ -146,19 +160,8 @@ export function RecDetailContent({
             >
               Open in Google Maps
             </a>
-          </>
-        )}
-
-        {!rec && !data.loading && !data.error && (
-          <a
-            href={mapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: 'var(--balance)', fontSize: '0.875rem' }}
-          >
-            Open in Google Maps
-          </a>
-        )}
+          )}
+        </div>
       </div>
     </>
   )
