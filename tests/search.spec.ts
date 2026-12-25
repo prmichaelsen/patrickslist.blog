@@ -45,7 +45,7 @@ test.describe('synonym expansion (unit)', () => {
       id: 'rec_coffee_cartel', name: 'Coffee Cartel', slug: 'coffee-cartel',
       category: 'coffee', body_md: 'Locally owned. Good coffee, great for studying.',
       excerpt: 'No pressure study spot',
-      address: '711 S Ash Ave, Tempe',
+      address: '810 S Ash Ave, Tempe',
       lat: null, lng: null, external_url: null, hours_json: null, photo_url: null,
       status: 'published', published_at: null, created_at: 0, updated_at: 0,
       tags: ['local-owned', 'study-spot', 'work-friendly'],
