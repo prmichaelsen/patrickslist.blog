@@ -260,6 +260,15 @@ export async function handleOgRegen(request: Request, env: Env): Promise<Respons
     })
   }
 
+  // This token refreshes images only. The same namespace holds the spend
+  // counters and sessions.
+  if (!body.key.startsWith('og:')) {
+    return new Response('{"error":"key must start with og:"}', {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
   await env.KV.delete(body.key)
   return new Response(JSON.stringify({ deleted: body.key }), {
     headers: { 'Content-Type': 'application/json' },

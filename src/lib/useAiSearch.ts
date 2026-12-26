@@ -63,6 +63,8 @@ export function useAiSearch(query: string) {
       setState(cached.length > 0 ? 'results' : 'empty')
       return
     }
+    // Set by the cleanup, so a reply for an earlier query is not shown.
+    let stale = false
     const loadingTimer = setTimeout(() => setState('loading'), 50)
     const timer = setTimeout(async () => {
       clearTimeout(loadingTimer)
@@ -78,6 +80,10 @@ export function useAiSearch(query: string) {
           capped?: boolean
           cached?: boolean
         }
+        if (stale) {
+          if (res.ok && !data.capped && !data.error && data.recs) aiCache.set(n, data.recs)
+          return
+        }
         // A failed or limited response still carries `recs: []`, so check the
         // status and the error field before treating the list as an answer.
         if (data.capped || !res.ok || data.error) {
@@ -90,10 +96,10 @@ export function useAiSearch(query: string) {
           setState('error')
         }
       } catch {
-        setState('error')
+        if (!stale) setState('error')
       }
     }, 1000)
-    return () => { clearTimeout(loadingTimer); clearTimeout(timer) }
+    return () => { stale = true; clearTimeout(loadingTimer); clearTimeout(timer) }
   }, [query])
 
   const setShowing = (val: boolean | ((prev: boolean) => boolean)) => {

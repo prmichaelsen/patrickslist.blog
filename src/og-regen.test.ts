@@ -40,3 +40,11 @@ describe('handleOgRegen', () => {
     expect(KV.deleted).toEqual(['og:v2:r:x:1'])
   })
 })
+
+describe('handleOgRegen key prefix', () => {
+  it('refuses to delete a key outside og:', async () => {
+    const { res, KV } = await run('Bearer secret', '{"key":"cost:2026-12"}')
+    expect(res.status).toBe(400)
+    expect(KV.deleted).toEqual([])
+  })
+})

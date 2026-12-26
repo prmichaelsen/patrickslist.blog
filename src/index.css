@@ -88,12 +88,18 @@ button {
   overflow: visible;
 }
 
+/* The window sets the most columns there can be; the grid's own width sets how
+   many fit, so a widened chat panel drops a column instead of covering one. */
 @media (min-width: 680px) {
-  .rec-card-grid { grid-template-columns: 1fr 1fr; }
+  .rec-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(200px, calc((100% - 28px) / 2)), 1fr));
+  }
 }
 
 @media (min-width: 1020px) {
-  .rec-card-grid { grid-template-columns: repeat(3, 1fr); }
+  .rec-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(200px, calc((100% - 56px) / 3)), 1fr));
+  }
 }
 
 /* ── Card wrapper (the grid cell) — rotation applied here so nth-child works */

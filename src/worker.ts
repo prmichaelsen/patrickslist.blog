@@ -15,6 +15,7 @@ declare global {
 }
 
 const SITE_BASE = 'https://patrickslist.blog'
+const LIVE_HOSTS = new Set(['patrickslist.blog', 'www.patrickslist.blog'])
 
 // ── Static pages included in the sitemap ─────────────────────────────────────
 const STATIC_PAGES: Array<{ loc: string; changefreq: string; priority: string }> = [
@@ -108,6 +109,12 @@ export function withSecurityHeaders(res: Response): Response {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
+
+    // The live hosts only: local dev runs over plain HTTP.
+    if (url.protocol === 'http:' && LIVE_HOSTS.has(url.hostname)) {
+      url.protocol = 'https:'
+      return Response.redirect(url.toString(), 301)
+    }
 
     // /api/* routes handled directly (no TanStack Start overhead for data routes)
     if (url.pathname.startsWith('/api/')) {
