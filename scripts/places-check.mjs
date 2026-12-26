@@ -13,22 +13,26 @@
  *
  * Required for set-link / set-hours / flag-closure:
  *   --source-url <url>         Primary source page (required)
- *   --source-excerpt <text>    Quoted text from source (required)
+ *   --source-excerpt-file <p>  File holding the text quoted from the source (required)
+ *   --source-excerpt <text>    Same, inline. Only for text you wrote yourself: the
+ *                              calling shell expands $(...) and backticks in "...".
  *
  * Usage examples:
  *   node scripts/places-check.mjs list --local
  *   node scripts/places-check.mjs set-link cartel-coffee-lab https://cartelcoffeelab.com \
  *     --source-url https://cartelcoffeelab.com \
- *     --source-excerpt "New site since 2025" --local
+ *     --source-excerpt-file /tmp/excerpt.txt --local
  *   node scripts/places-check.mjs flag-closure some-place \
  *     --source-url https://www.yelp.com/biz/some-place \
- *     --source-excerpt "Permanently closed per Yelp listing"
+ *     --source-excerpt-file /tmp/excerpt.txt
  */
 
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
+import { esc, parseArgs, parseHoursJson, validateWriteArgs } from './places-check-lib.mjs';
 
 // Resolve wrangler from project root node_modules — avoids PATH issues in
 // cron / non-interactive environments where wrangler is not on PATH.
@@ -45,21 +49,17 @@ function newId() {
   return randomUUID().replace(/-/g, '').toUpperCase().slice(0, 26);
 }
 
-/** Escape single quotes for SQLite string literals. */
-function esc(s) {
-  if (s == null) return 'NULL';
-  return `'${String(s).replace(/'/g, "''")}'`;
-}
-
-/** Run a D1 query. Returns parsed JSON rows. */
+/** Run a D1 query. Returns parsed JSON rows.
+ * The SQL holds text quoted from web pages, so wrangler gets an argument
+ * array and no shell. Never build a command string here. */
 function d1(sql, { local } = {}) {
-  // Collapse to single line — wrangler --command chokes on literal \n escapes
-  // produced by JSON.stringify when the SQL string contains real newlines.
-  const singleLineSql = sql.replace(/\s+/g, ' ').trim();
   const localFlag = local ? '--local' : '--remote';
-  const cmd = `${WRANGLER} d1 execute patrickslist-db ${localFlag} --command ${JSON.stringify(singleLineSql)} --json`;
   try {
-    const out = execSync(cmd, { cwd: process.cwd(), encoding: 'utf8', env: process.env });
+    const out = execFileSync(
+      WRANGLER,
+      ['d1', 'execute', 'patrickslist-db', localFlag, '--command', sql, '--json'],
+      { cwd: process.cwd(), encoding: 'utf8', env: process.env },
+    );
     const parsed = JSON.parse(out);
     // wrangler --json returns an array of result objects
     if (Array.isArray(parsed)) {
@@ -77,28 +77,6 @@ function d1(sql, { local } = {}) {
     const stdout = err.stdout?.toString() ?? '';
     throw new Error(`D1 query failed:\n${stderr}${stdout}\n\nSQL:\n${sql}`);
   }
-}
-
-/** Parse CLI args into { cmd, slug, value, local, sourceUrl, sourceExcerpt }. */
-function parseArgs(argv) {
-  const args = argv.slice(2);
-  const cmd = args[0];
-  let slug = null;
-  let value = null;
-  let local = false;
-  let sourceUrl = null;
-  let sourceExcerpt = null;
-
-  for (let i = 1; i < args.length; i++) {
-    const a = args[i];
-    if (a === '--local') { local = true; continue; }
-    if (a === '--source-url') { sourceUrl = args[++i]; continue; }
-    if (a === '--source-excerpt') { sourceExcerpt = args[++i]; continue; }
-    if (!slug) { slug = a; continue; }
-    if (!value) { value = a; continue; }
-  }
-
-  return { cmd, slug, value, local, sourceUrl, sourceExcerpt };
 }
 
 // ── subcommands ───────────────────────────────────────────────────────────────
@@ -138,22 +116,23 @@ function cmdList({ local }) {
   }
 }
 
-function requireSourceArgs({ sourceUrl, sourceExcerpt }) {
-  if (!sourceUrl) {
-    console.error('Error: --source-url is required');
+/** Check a write command's args; returns them with the excerpt read from its file. */
+function checkWriteArgs(cmd, args) {
+  const errors = validateWriteArgs(cmd, args);
+  if (errors.length) {
+    for (const e of errors) console.error(`Error: ${e}`);
     process.exit(1);
   }
+  if (!args.sourceExcerptFile) return args;
+  const sourceExcerpt = readFileSync(args.sourceExcerptFile, 'utf8').trim();
   if (!sourceExcerpt) {
-    console.error('Error: --source-excerpt is required');
+    console.error(`Error: excerpt file is empty: ${args.sourceExcerptFile}`);
     process.exit(1);
   }
+  return { ...args, sourceExcerpt };
 }
 
 function cmdSetLink({ slug, value, local, sourceUrl, sourceExcerpt }) {
-  if (!slug) { console.error('Error: slug required'); process.exit(1); }
-  if (!value) { console.error('Error: new URL required'); process.exit(1); }
-  requireSourceArgs({ sourceUrl, sourceExcerpt });
-
   // Fetch current value
   const rows = d1(
     `SELECT slug, external_url FROM recommendations WHERE slug = ${esc(slug)} AND status = 'published'`,
@@ -191,19 +170,7 @@ function cmdSetLink({ slug, value, local, sourceUrl, sourceExcerpt }) {
 }
 
 function cmdSetHours({ slug, value, local, sourceUrl, sourceExcerpt }) {
-  if (!slug) { console.error('Error: slug required'); process.exit(1); }
-  if (!value) { console.error('Error: hours JSON required'); process.exit(1); }
-  requireSourceArgs({ sourceUrl, sourceExcerpt });
-
-  // Validate hours JSON
-  let parsed;
-  try {
-    parsed = JSON.parse(value);
-  } catch {
-    console.error(`Error: hours must be valid JSON (got: ${value})`);
-    process.exit(1);
-  }
-  const normalized = JSON.stringify(parsed);
+  const normalized = parseHoursJson(value);
 
   const rows = d1(
     `SELECT slug, hours_json FROM recommendations WHERE slug = ${esc(slug)} AND status = 'published'`,
@@ -241,9 +208,6 @@ function cmdSetHours({ slug, value, local, sourceUrl, sourceExcerpt }) {
 }
 
 function cmdFlagClosure({ slug, local, sourceUrl, sourceExcerpt }) {
-  if (!slug) { console.error('Error: slug required'); process.exit(1); }
-  requireSourceArgs({ sourceUrl, sourceExcerpt });
-
   const rows = d1(
     `SELECT slug, name FROM recommendations WHERE slug = ${esc(slug)} AND status = 'published'`,
     { local }
@@ -272,23 +236,23 @@ function cmdFlagClosure({ slug, local, sourceUrl, sourceExcerpt }) {
 
 // ── dispatch ──────────────────────────────────────────────────────────────────
 
-const { cmd, slug, value, local, sourceUrl, sourceExcerpt } = parseArgs(process.argv);
+const args = parseArgs(process.argv);
 
-switch (cmd) {
+switch (args.cmd) {
   case 'list':
-    cmdList({ local });
+    cmdList(args);
     break;
   case 'set-link':
-    cmdSetLink({ slug, value, local, sourceUrl, sourceExcerpt });
+    cmdSetLink(checkWriteArgs(args.cmd, args));
     break;
   case 'set-hours':
-    cmdSetHours({ slug, value, local, sourceUrl, sourceExcerpt });
+    cmdSetHours(checkWriteArgs(args.cmd, args));
     break;
   case 'flag-closure':
-    cmdFlagClosure({ slug, local, sourceUrl, sourceExcerpt });
+    cmdFlagClosure(checkWriteArgs(args.cmd, args));
     break;
   default:
-    console.error(`Unknown command: ${cmd ?? '(none)'}`);
+    console.error(`Unknown command: ${args.cmd ?? '(none)'}`);
     console.error('Usage: node scripts/places-check.mjs <list|set-link|set-hours|flag-closure> [args]');
     process.exit(1);
 }

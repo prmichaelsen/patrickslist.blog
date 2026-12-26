@@ -89,7 +89,7 @@ Columns: `id` (ULID-like), `place` (slug), `field`
 `created_at`.
 
 `scripts/places-check.mjs` is the **only write path** for the checker.
-It updates D1 and writes the audit row in the same statement batch.
+It updates D1, then writes the audit row (two separate calls).
 
 **Prerequisites:** `wrangler` on `PATH`; Cloudflare credentials in env
 (`CLOUDFLARE_API_KEY` + `CLOUDFLARE_EMAIL`) or via `wrangler login`.
@@ -107,7 +107,7 @@ node scripts/places-check.mjs list --local
 ```bash
 node scripts/places-check.mjs set-link <slug> <new-url> \
   --source-url <page-you-fetched> \
-  --source-excerpt "New domain shown on their About page" \
+  --source-excerpt-file /tmp/excerpt.txt \
   [--local]
 ```
 
@@ -116,7 +116,7 @@ node scripts/places-check.mjs set-link <slug> <new-url> \
 node scripts/places-check.mjs set-hours <slug> \
   '{"mon":"7am-9pm","tue":"7am-9pm","wed":"7am-9pm","thu":"7am-9pm","fri":"7am-9pm","sat":"8am-9pm","sun":"8am-9pm"}' \
   --source-url <place-website> \
-  --source-excerpt "Hours as listed on their Contact page" \
+  --source-excerpt-file /tmp/excerpt.txt \
   [--local]
 ```
 
@@ -124,14 +124,14 @@ node scripts/places-check.mjs set-hours <slug> \
 ```bash
 node scripts/places-check.mjs flag-closure <slug> \
   --source-url <source-page> \
-  --source-excerpt "Marked permanently closed on Yelp as of 2026-12-11" \
+  --source-excerpt-file /tmp/excerpt.txt \
   [--local]
 ```
 
 The weekly checker track (`patrickslist-validator`) calls these
 subcommands and runs no SQL of its own. The script builds the SQL
 itself, with values escaped by `esc()` in
-`src/utils/places-check-helpers.ts`. The track never deploys code.
+`scripts/places-check-lib.mjs`. The track never deploys code.
 
 ## Code structure
 
@@ -170,7 +170,7 @@ src/
                   useRecOverlay.ts  — rec detail overlay opened from chat
   routes/         file-based routes — thin: loader, head/meta, component composition
   utils/          shared server + edge helpers: db, seo, types, serverFns,
-                  chat-history, parse-chat-response, places-check-helpers,
+                  chat-history, parse-chat-response,
                   modal-lock, modal-focus, motion
   data/           static data (synonyms, seed content)
   styles/         CSS (styles.css + component-area partials)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { esc, parseHoursJson, parseArgs, validateWriteArgs } from './places-check-helpers';
+import { esc, parseHoursJson, parseArgs, validateWriteArgs } from './places-check-lib.mjs';
 
 describe('esc()', () => {
   it('wraps a plain string in single quotes', () => {
@@ -91,7 +91,7 @@ describe('parseArgs()', () => {
 
 describe('validateWriteArgs()', () => {
   const base = {
-    cmd: 'set-link' as const,
+    cmd: 'set-link',
     slug: 'cartel',
     value: 'https://new.com',
     local: false,
@@ -131,12 +131,12 @@ describe('validateWriteArgs()', () => {
 
   it('errors when --source-excerpt is missing', () => {
     const errors = validateWriteArgs('set-link', { ...base, sourceExcerpt: null });
-    expect(errors).toContain('--source-excerpt is required');
+    expect(errors).toContain('--source-excerpt-file (or --source-excerpt) is required');
   });
 
   it('errors when set-hours value is invalid JSON', () => {
     const errors = validateWriteArgs('set-hours', { ...base, value: 'not json' });
-    expect(errors).toContain('hours must be valid JSON');
+    expect(errors).toContain('hours must be a JSON object (got: not json)');
   });
 
   it('passes valid hours JSON for set-hours', () => {
