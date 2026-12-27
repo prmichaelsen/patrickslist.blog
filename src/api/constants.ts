@@ -4,8 +4,6 @@ export const GATEWAY_BASE = 'https://gateway.reflecttech.ai'
 export const AI_MODEL     = 'claude-haiku-5-5'
 
 // KV key prefixes
-export const KV_MONTHLY_COST   = 'chat:monthly_cost'
-export const KV_SESSION_PREFIX = 'chat:session:'
 export const KV_SESSION_REGISTRY_PREFIX = 'chat:sid:'
 export const KV_RATELIMIT_PREFIX = 'chat:rl:'
 // Search AI cache: search:v1:<normalizedQuery> → JSON AiRec[]
@@ -25,11 +23,8 @@ export const DEFAULT_MONTHLY_CAP  = 50.0  // $50 / month owner target
 export const SESSION_CAP          = 1.0   // $1 per anonymous session
 
 /**
- * Safety factor applied to spend-cap enforcement. Cloudflare KV does not
- * support atomic compare-and-swap; addMonthlyCost uses a read-then-write
- * that can undercount under concurrent load. Enforcing at 90 % of the
- * configured cap keeps actual spend at or below the owner's target even
- * when a few increments are dropped by concurrent requests in the same
- * month.
+ * The monthly cap is enforced at 90 % of the configured value. Calls that are
+ * already in flight when the counter reaches the limit are still paid for, and
+ * the margin keeps actual spend at or below the owner's target.
  */
 export const COST_CAP_SAFETY_FACTOR = 0.9

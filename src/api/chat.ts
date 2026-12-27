@@ -8,8 +8,6 @@ import { sanitizeHistory } from '~/utils/chat-history'
 import { callGateway } from './gateway'
 import { outdoorsGuidance } from './outdoors-guidance'
 import {
-  addMonthlyCost,
-  getSessionCost, addSessionCost,
   isRateLimited,
   extractSessionId, generateSessionId, sessionCookie,
   isKnownSession, registerSession,
@@ -17,7 +15,7 @@ import {
 } from './kv-session'
 import { SESSION_CAP } from './constants'
 import { json, err } from './http'
-import { checkMonthlyBudget } from './spend-guard'
+import { checkMonthlyBudget, getSpend, addSpend, monthSpendKey, sessionSpendKey } from './spend-guard'
 import { chatContext } from './rec-context'
 
 export async function handleChat(
@@ -81,7 +79,7 @@ export async function handleChat(
     }, 200, responseHeaders)
   }
 
-  const sessionCostSoFar = await getSessionCost(env.KV, sessionId)
+  const sessionCostSoFar = await getSpend(env.DB, sessionSpendKey(sessionId))
   if (sessionCostSoFar >= SESSION_CAP) {
     return json({
       reply: "This session has used its share of the AI budget. Browse the full list to find what you're looking for!",
@@ -136,8 +134,8 @@ Rules:
   }))
 
   await Promise.all([
-    addMonthlyCost(env.KV, costUsd),
-    addSessionCost(env.KV, sessionId, costUsd),
+    addSpend(env.DB, monthSpendKey(), costUsd),
+    addSpend(env.DB, sessionSpendKey(sessionId), costUsd),
   ])
 
   return json({ reply, refs, session_id: sessionId, cost_usd: costUsd, input_tokens: inputTokens, output_tokens: outputTokens }, 200, responseHeaders)

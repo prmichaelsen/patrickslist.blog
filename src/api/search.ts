@@ -4,10 +4,10 @@
 
 import { listAllForChat } from '~/utils/db'
 import { callGateway } from './gateway'
-import { addMonthlyCost, isRateLimited } from './kv-session'
+import { isRateLimited } from './kv-session'
 import { KV_SEARCH_PREFIX, KV_SEARCH_TTL_S, KV_SEARCH_RL_PREFIX, SEARCH_RL_LIMIT } from './constants'
 import { json } from './http'
-import { checkMonthlyBudget } from './spend-guard'
+import { checkMonthlyBudget, addSpend, monthSpendKey } from './spend-guard'
 import { searchContext } from './rec-context'
 
 interface AiSearchRec {
@@ -108,7 +108,7 @@ Rules:
     return json({ recs: [], cached: false, error: 'truncated' }, 503)
   }
 
-  await addMonthlyCost(env.KV, result.costUsd)
+  await addSpend(env.DB, monthSpendKey(), result.costUsd)
   console.log(JSON.stringify({
     event: 'search_ai', query: norm,
     input_tokens: result.inputTokens, output_tokens: result.outputTokens,

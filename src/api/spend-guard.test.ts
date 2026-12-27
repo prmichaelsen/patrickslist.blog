@@ -1,9 +1,52 @@
-import { describe, it, expect } from 'vitest'
-import { monthlyCapUsd, checkMonthlyBudget } from './spend-guard'
-import { makeKv } from './test-helpers'
+// @vitest-environment node
+/** Spend counters and the monthly cap, run against real SQLite with the real migration. */
+
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { describe, it, expect, vi } from 'vitest'
+import { monthlyCapUsd, checkMonthlyBudget, getSpend, addSpend, monthSpendKey } from './spend-guard'
 import { DEFAULT_MONTHLY_CAP } from './constants'
 
-const MONTH = new Date().toISOString().slice(0, 7)
+const MIGRATION = readFileSync('migrations/0012_ai_spend.sql', 'utf8')
+
+/** The part of D1 the spend counters use, over an in-memory SQLite database. */
+function sqliteD1(): D1Database {
+  const db = new DatabaseSync(':memory:')
+  db.exec(MIGRATION)
+  return {
+    prepare: (sql: string) => {
+      let args: Array<string | number> = []
+      const stmt = {
+        bind: (...a: Array<string | number>) => { args = a; return stmt },
+        first: async () => db.prepare(sql).get(...args) ?? null,
+        run: async () => db.prepare(sql).run(...args),
+      }
+      return stmt
+    },
+  } as unknown as D1Database
+}
+
+describe('addSpend + getSpend', () => {
+  it('starts at 0 for a key with no row', async () => {
+    expect(await getSpend(sqliteD1(), monthSpendKey())).toBe(0)
+  })
+
+  it('keeps every increment when calls overlap, and keeps keys apart', async () => {
+    const db = sqliteD1()
+    await Promise.all(Array.from({ length: 20 }, () => addSpend(db, 'month:2026-12', 0.5)))
+    await addSpend(db, 'session:abc', 0.25)
+    expect(await getSpend(db, 'month:2026-12')).toBeCloseTo(10)
+    expect(await getSpend(db, 'session:abc')).toBeCloseTo(0.25)
+  })
+
+  it('logs and swallows a failed write', async () => {
+    const db = { prepare: () => { throw new Error('D1_ERROR') } } as unknown as D1Database
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await expect(addSpend(db, 'month:2026-12', 0.001)).resolves.toBeUndefined()
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
+})
 
 describe('monthlyCapUsd', () => {
   it('reads a number, including zero', () => {
@@ -19,15 +62,18 @@ describe('monthlyCapUsd', () => {
 })
 
 describe('checkMonthlyBudget', () => {
+  const envWith = async (spent: number, cap: string) => {
+    const DB = sqliteD1()
+    await addSpend(DB, monthSpendKey(), spent)
+    return { DB, MONTHLY_SPEND_CAP_USD: cap } as unknown as Env
+  }
+
   it('still trips when MONTHLY_SPEND_CAP_USD is an empty string', async () => {
-    const KV = makeKv({ [`chat:monthly_cost:${MONTH}`]: '1000' })
-    const env = { KV, MONTHLY_SPEND_CAP_USD: '' } as unknown as Env
-    expect(await checkMonthlyBudget(env)).toEqual({ exceeded: true, monthlyCost: 1000 })
+    expect(await checkMonthlyBudget(await envWith(1000, ''))).toEqual({ exceeded: true, monthlyCost: 1000 })
   })
 
   it('trips at 90 % of the cap', async () => {
-    const env = (cost: string) => ({ KV: makeKv({ [`chat:monthly_cost:${MONTH}`]: cost }), MONTHLY_SPEND_CAP_USD: '10' }) as unknown as Env
-    expect((await checkMonthlyBudget(env('8.99'))).exceeded).toBe(false)
-    expect((await checkMonthlyBudget(env('9'))).exceeded).toBe(true)
+    expect((await checkMonthlyBudget(await envWith(8.99, '10'))).exceeded).toBe(false)
+    expect((await checkMonthlyBudget(await envWith(9, '10'))).exceeded).toBe(true)
   })
 })

@@ -16,7 +16,7 @@ const MONTH = new Date().toISOString().slice(0, 7)
 
 function makeEnv(over: Record<string, unknown> = {}) {
   const env = { KV: makeKv(), DB: makeDb(ROWS), GATEWAY_TOKEN: 'tok', CHAT_ENABLED: '1', ...over } as unknown as Env
-  return { env, KV: env.KV as ReturnType<typeof makeKv> }
+  return { env, KV: env.KV as ReturnType<typeof makeKv>, DB: env.DB as unknown as ReturnType<typeof makeDb> }
 }
 const post = (body: unknown, method = 'POST') => new Request('https://patrickslist.blog/api/search-ai', {
   method, body: method === 'POST' ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
@@ -72,9 +72,9 @@ describe('handleSearchAi', () => {
   })
 
   it('serves a cached result before checking the spend cap', async () => {
-    const { env, KV } = makeEnv()
+    const { env, KV, DB } = makeEnv()
     await KV.put('search:v1:good coffee', JSON.stringify([rec('cartel')]))
-    await KV.put(`chat:monthly_cost:${MONTH}`, '1000') // far over the cap
+    DB.spend[`month:${MONTH}`] = 1000 // far over the cap
     const f = stubFetch(reply([]))
     const body = await (await handleSearchAi(post({ query: '  Good   COFFEE ' }), env)).json() as
       { cached: boolean; recs: unknown[] }
@@ -84,8 +84,8 @@ describe('handleSearchAi', () => {
   })
 
   it('returns capped at 90% of the monthly cap without calling the gateway', async () => {
-    const { env, KV } = makeEnv()
-    await KV.put(`chat:monthly_cost:${MONTH}`, String(DEFAULT_MONTHLY_CAP * COST_CAP_SAFETY_FACTOR))
+    const { env, DB } = makeEnv()
+    DB.spend[`month:${MONTH}`] = DEFAULT_MONTHLY_CAP * COST_CAP_SAFETY_FACTOR
     const f = stubFetch(reply([rec('cartel')]))
     const body = await (await handleSearchAi(post({ query: 'coffee' }), env)).json() as { capped: boolean }
     expect(body.capped).toBe(true)
@@ -123,13 +123,13 @@ describe('handleSearchAi', () => {
   })
 
   it('does not cache a non-JSON reply but still records its cost', async () => {
-    const { env, KV } = makeEnv()
+    const { env, KV, DB } = makeEnv()
     vi.spyOn(console, 'log').mockImplementation(() => {})
     stubFetch(gatewayReply('Sorry, here are some places'))
     const body = await (await handleSearchAi(post({ query: 'coffee' }), env)).json() as { recs: unknown[] }
     expect(body.recs).toEqual([])
     expect(KV.puts.some(p => p.key.startsWith('search:v1:'))).toBe(false)
-    expect(KV.puts.some(p => p.key.startsWith('chat:monthly_cost'))).toBe(true)
+    expect(DB.spend[`month:${MONTH}`]).toBeGreaterThan(0)
   })
 
   it('caches a genuine empty result', async () => {

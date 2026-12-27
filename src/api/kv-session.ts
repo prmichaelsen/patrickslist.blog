@@ -1,66 +1,15 @@
 /**
  * KV helpers and session management for patrickslist API handlers.
  *
- * Covers: monthly cost tracking, per-session cost tracking,
- * per-IP rate limiting, session ID extraction/generation, and
- * session cookie construction.
+ * Covers: per-IP rate limiting, session ID extraction/generation and
+ * registration, session cookie construction, and the Turnstile check.
+ * Spend counters are in spend-guard.ts (D1).
  */
 
 import {
-  KV_MONTHLY_COST,
-  KV_SESSION_PREFIX,
   KV_SESSION_REGISTRY_PREFIX,
   KV_RATELIMIT_PREFIX,
 } from './constants'
-
-// ── Monthly cost tracking ─────────────────────────────────────────────────────
-
-/** Current calendar month key: "2026-12" */
-function monthKey(): string {
-  return new Date().toISOString().slice(0, 7)
-}
-
-export async function getMonthlyCost(kv: KVNamespace): Promise<number> {
-  const val = await kv.get(`${KV_MONTHLY_COST}:${monthKey()}`)
-  return val ? parseFloat(val) : 0
-}
-
-export async function addMonthlyCost(kv: KVNamespace, amount: number): Promise<void> {
-  const key = `${KV_MONTHLY_COST}:${monthKey()}`
-  // Best effort: KV refuses a second write to one key within a second, and
-  // the gateway call is already paid for, so a dropped increment must not
-  // turn into a 500 that loses the visitor's reply. The 90% safety factor on
-  // the cap absorbs a missed increment.
-  try {
-    const current = await getMonthlyCost(kv)
-    // TTL 60 days so old months expire
-    await kv.put(key, String(current + amount), { expirationTtl: 60 * 24 * 3600 })
-  } catch (err) {
-    console.warn('addMonthlyCost: dropped increment', err)
-  }
-}
-
-// ── Per-session cost tracking ─────────────────────────────────────────────────
-
-export async function getSessionCost(kv: KVNamespace, sessionId: string): Promise<number> {
-  const val = await kv.get(`${KV_SESSION_PREFIX}${sessionId}`)
-  return val ? parseFloat(val) : 0
-}
-
-export async function addSessionCost(
-  kv: KVNamespace,
-  sessionId: string,
-  amount: number,
-): Promise<void> {
-  const key = `${KV_SESSION_PREFIX}${sessionId}`
-  try {
-    const current = await getSessionCost(kv, sessionId)
-    // 30-day session TTL
-    await kv.put(key, String(current + amount), { expirationTtl: 30 * 24 * 3600 })
-  } catch (err) {
-    console.warn('addSessionCost: dropped increment', err)
-  }
-}
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
 

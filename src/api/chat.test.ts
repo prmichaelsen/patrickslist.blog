@@ -1,7 +1,7 @@
 /**
  * handleChat guard-order and cost tests. The chat endpoint spends money
  * on every call that reaches the gateway, so each guard is pinned: a call
- * rejected by a guard must not reach the gateway or write cost to KV.
+ * rejected by a guard must not reach the gateway or record a cost.
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest'
@@ -19,8 +19,9 @@ const ctx = {} as ExecutionContext
 
 function makeEnv(over: Record<string, unknown> = {}) {
   const KV = makeKv()
-  const env = { KV, DB: makeDb(ROWS), GATEWAY_TOKEN: 'tok', CHAT_ENABLED: '1', ...over } as unknown as Env
-  return { env, KV: env.KV as ReturnType<typeof makeKv> }
+  const DB = makeDb(ROWS)
+  const env = { KV, DB, GATEWAY_TOKEN: 'tok', CHAT_ENABLED: '1', ...over } as unknown as Env
+  return { env, KV: env.KV as ReturnType<typeof makeKv>, DB: env.DB as unknown as typeof DB }
 }
 
 function post(body: unknown, headers: Record<string, string> = {}, method = 'POST') {
@@ -153,18 +154,18 @@ describe('handleChat Turnstile and server-issued sessions', () => {
   })
 
   it('a fresh body session_id never gets its own spend counter', async () => {
-    const { env, KV } = makeEnv()
+    const { env, DB } = makeEnv()
     vi.spyOn(console, 'log').mockImplementation(() => {})
     stubFetch(gatewayReply(OK_REPLY))
     await handleChat(post({ message: 'hi', session_id: 'chosen-by-client' }), env, ctx)
-    expect(KV.store['chat:session:chosen-by-client']).toBeUndefined()
+    expect(DB.spend['session:chosen-by-client']).toBeUndefined()
   })
 })
 
 describe('handleChat spend caps', () => {
   it('returns capped at 90% of the monthly cap without calling the gateway', async () => {
-    const { env, KV } = makeEnv()
-    await KV.put(`chat:monthly_cost:${MONTH}`, String(DEFAULT_MONTHLY_CAP * COST_CAP_SAFETY_FACTOR))
+    const { env, DB } = makeEnv()
+    DB.spend[`month:${MONTH}`] = DEFAULT_MONTHLY_CAP * COST_CAP_SAFETY_FACTOR
     const f = stubFetch(gatewayReply(OK_REPLY))
     const res = await handleChat(post({ message: 'hi' }), env, ctx)
     expect((await res.json() as { capped: boolean }).capped).toBe(true)
@@ -172,8 +173,8 @@ describe('handleChat spend caps', () => {
   })
 
   it('honours MONTHLY_SPEND_CAP_USD from the environment', async () => {
-    const { env, KV } = makeEnv({ MONTHLY_SPEND_CAP_USD: '10' })
-    await KV.put(`chat:monthly_cost:${MONTH}`, '9')
+    const { env, DB } = makeEnv({ MONTHLY_SPEND_CAP_USD: '10' })
+    DB.spend[`month:${MONTH}`] = 9
     const f = stubFetch(gatewayReply(OK_REPLY))
     const res = await handleChat(post({ message: 'hi' }), env, ctx)
     expect((await res.json() as { capped: boolean }).capped).toBe(true)
@@ -181,9 +182,9 @@ describe('handleChat spend caps', () => {
   })
 
   it('returns session_capped once the session has spent SESSION_CAP', async () => {
-    const { env, KV } = makeEnv()
+    const { env, KV, DB } = makeEnv()
     await KV.put(`chat:sid:${SID}`, '1')
-    await KV.put(`chat:session:${SID}`, String(SESSION_CAP))
+    DB.spend[`session:${SID}`] = SESSION_CAP
     const f = stubFetch(gatewayReply(OK_REPLY))
     const res = await handleChat(post({ message: 'hi' }, { Cookie: `pl_session=${SID}` }), env, ctx)
     expect((await res.json() as { session_capped: boolean }).session_capped).toBe(true)
@@ -193,24 +194,24 @@ describe('handleChat spend caps', () => {
 
 describe('handleChat gateway call', () => {
   it('503 retry when the gateway fails, and no cost is written', async () => {
-    const { env, KV } = makeEnv()
+    const { env, DB } = makeEnv()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     stubFetch(new Error('network down'))
     const res = await handleChat(post({ message: 'hi' }), env, ctx)
     expect(res.status).toBe(503)
-    expect(KV.puts.some(p => p.key.startsWith('chat:monthly_cost'))).toBe(false)
+    expect(DB.spend).toEqual({})
   })
 
   it('writes the call cost to the monthly and session counters', async () => {
-    const { env, KV } = makeEnv()
+    const { env, KV, DB } = makeEnv()
     vi.spyOn(console, 'log').mockImplementation(() => {})
     await KV.put(`chat:sid:${SID}`, '1')
     stubFetch(gatewayReply(OK_REPLY, { input: 1_000_000, output: 1_000_000 }))
     const res = await handleChat(post({ message: 'hi' }, { Cookie: `pl_session=${SID}` }), env, ctx)
     const body = await res.json() as { cost_usd: number }
     expect(body.cost_usd).toBeCloseTo(0.6, 6) // $0.10 in + $0.50 out per MTok
-    expect(parseFloat(KV.store[`chat:monthly_cost:${MONTH}`])).toBeCloseTo(0.6, 6)
-    expect(parseFloat(KV.store[`chat:session:${SID}`])).toBeCloseTo(0.6, 6)
+    expect(DB.spend[`month:${MONTH}`]).toBeCloseTo(0.6, 6)
+    expect(DB.spend[`session:${SID}`]).toBeCloseTo(0.6, 6)
   })
 
   it('returns the reply, drops refs whose slug is not on the list', async () => {
@@ -237,7 +238,7 @@ describe('handleChat gateway call', () => {
   it('sets the cookie for a new session on the capped and gateway-error paths too', async () => {
     const cookie = /^pl_session=[0-9a-f]{32}/
     const capped = makeEnv()
-    await capped.KV.put(`chat:monthly_cost:${MONTH}`, '1000')
+    capped.DB.spend[`month:${MONTH}`] = 1000
     const r1 = await handleChat(post({ message: 'hi' }), capped.env, ctx)
     expect((await r1.json() as { capped: boolean }).capped).toBe(true)
     expect(r1.headers.get('Set-Cookie')).toMatch(cookie)

@@ -1,5 +1,5 @@
 /**
- * Shared fakes for handler tests: an in-memory KV and a gateway fetch stub.
+ * Shared fakes for handler tests: an in-memory KV and D1, and a gateway fetch stub.
  * Not imported by production code.
  */
 
@@ -40,12 +40,29 @@ export function stubFetch(res: Response | Error) {
   return fn
 }
 
-/** D1 stub whose prepare().all() yields the given rows (listAllForChat). */
-export function makeDb(rows: Array<Record<string, unknown>>) {
-  const stmt = {
-    bind: () => stmt,
-    all: async () => ({ results: rows }),
-    first: async () => null,
+/**
+ * D1 stub: prepare().all() yields the given rows (listAllForChat), and the
+ * ai_spend statements read and add to the `spend` map. The real SQL is run
+ * against SQLite in spend-guard.test.ts.
+ */
+export function makeDb(rows: Array<Record<string, unknown>> = [], initialSpend: Record<string, number> = {}) {
+  const spend: Record<string, number> = { ...initialSpend }
+  const prepare = (sql: string) => {
+    let args: unknown[] = []
+    const stmt = {
+      bind: (...a: unknown[]) => { args = a; return stmt },
+      all: async () => ({ results: rows }),
+      first: async () => {
+        const key = args[0] as string
+        return sql.includes('ai_spend') && key in spend ? { usd: spend[key] } : null
+      },
+      run: async () => {
+        const [key, usd] = args as [string, number]
+        if (sql.includes('INSERT INTO ai_spend')) spend[key] = (spend[key] ?? 0) + usd
+        return {}
+      },
+    }
+    return stmt
   }
-  return { prepare: () => stmt } as unknown as D1Database
+  return { spend, prepare } as unknown as D1Database & { spend: Record<string, number> }
 }

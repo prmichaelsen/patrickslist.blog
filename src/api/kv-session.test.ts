@@ -1,13 +1,11 @@
 /**
- * Tests for kv-session helpers — focusing on the two high-severity bugs
- * fixed 2026-12-14:
- *   Bug 1: rate-limit TTL reset on every write (bypass by spacing >600 s)
- *   Bug 2: non-atomic cost tracking safety margin (COST_CAP_SAFETY_FACTOR)
+ * Tests for kv-session helpers: the fixed-window rate limit must keep its
+ * expiry on every write (bug fixed 2026-12-14). Spend counters are tested in
+ * spend-guard.test.ts.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { isRateLimited, addMonthlyCost, addSessionCost, getMonthlyCost } from './kv-session'
-import { COST_CAP_SAFETY_FACTOR } from './constants'
+import { isRateLimited } from './kv-session'
 
 // ── Minimal KV mock ───────────────────────────────────────────────────────────
 
@@ -90,60 +88,5 @@ describe('isRateLimited — fixed window that always carries its expiry', () => 
     const kv = makeKv({ 'chat:rl:1.2.3.4': `2@${NOW_S + 10}` })
     await isRateLimited(kv, '1.2.3.4')
     expect(kv.calls[0].opts).toEqual({ expiration: NOW_S + 60 })
-  })
-})
-
-// ── Bug 2: COST_CAP_SAFETY_FACTOR is 0.9 ────────────────────────────────────
-
-describe('COST_CAP_SAFETY_FACTOR', () => {
-  it('is 0.9', () => {
-    expect(COST_CAP_SAFETY_FACTOR).toBe(0.9)
-  })
-
-  it('enforced cap for $50 monthly target is $45', () => {
-    const DEFAULT_MONTHLY_CAP = 50.0
-    const enforced = DEFAULT_MONTHLY_CAP * COST_CAP_SAFETY_FACTOR
-    expect(enforced).toBeCloseTo(45.0)
-  })
-
-  it('monthly spend at $45 triggers cap (>= enforced $45)', () => {
-    const cap = 50.0 * COST_CAP_SAFETY_FACTOR // 45
-    expect(45.0 >= cap).toBe(true)
-  })
-
-  it('monthly spend at $44.99 does not trigger cap', () => {
-    const cap = 50.0 * COST_CAP_SAFETY_FACTOR // 45
-    expect(44.99 >= cap).toBe(false)
-  })
-})
-
-// ── addMonthlyCost / getMonthlyCost round-trip ────────────────────────────────
-
-describe('addMonthlyCost + getMonthlyCost', () => {
-  it('starts at 0 for a fresh month', async () => {
-    const kv = makeKv()
-    expect(await getMonthlyCost(kv)).toBe(0)
-  })
-
-  it('accumulates correctly over sequential calls', async () => {
-    const kv = makeKv()
-    await addMonthlyCost(kv, 0.001)
-    await addMonthlyCost(kv, 0.002)
-    const total = await getMonthlyCost(kv)
-    expect(total).toBeCloseTo(0.003)
-  })
-})
-
-// ── Cost writes are best effort ───────────────────────────────────────────────
-
-describe('cost writes do not throw when KV refuses a put', () => {
-  it('addMonthlyCost and addSessionCost swallow a KV write error', async () => {
-    const kv = makeKv()
-    kv.put = async () => { throw new Error('KV PUT failed: 429 Too Many Requests') }
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await expect(addMonthlyCost(kv, 0.001)).resolves.toBeUndefined()
-    await expect(addSessionCost(kv, 'abc', 0.001)).resolves.toBeUndefined()
-    expect(warn).toHaveBeenCalledTimes(2)
-    warn.mockRestore()
   })
 })
