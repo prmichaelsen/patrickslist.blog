@@ -144,7 +144,8 @@ export function RecDetailContent({
                 href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: 'var(--balance)', fontSize: '0.875rem' }}
+                className="pink-underline"
+                style={{ fontSize: '0.875rem' }}
               >
                 Open in Google Maps
               </a>
@@ -156,7 +157,8 @@ export function RecDetailContent({
               href={mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              style={{ color: 'var(--balance)', fontSize: '0.875rem' }}
+              className="pink-underline"
+              style={{ fontSize: '0.875rem' }}
             >
               Open in Google Maps
             </a>

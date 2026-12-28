@@ -15,7 +15,7 @@ export function PanelResizeHandle({ panelW, isDragging, handleProps }: ReturnTyp
       aria-valuemin={PANEL_MIN_W}
       aria-valuemax={PANEL_MAX_W}
       tabIndex={0}
-      style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '8px', cursor: 'col-resize', zIndex: 1, touchAction: 'none', outline: 'none' }}
+      style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '8px', cursor: 'col-resize', zIndex: 1, touchAction: 'none' }}
       {...handleProps}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}

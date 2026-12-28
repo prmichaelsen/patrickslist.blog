@@ -694,3 +694,21 @@ button {
     scroll-behavior: auto !important;
   }
 }
+
+/* Links on light surfaces: ink text with a pink underline (pink text is under 4.5:1). */
+.pink-underline,
+.chat-ref-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--balance);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+.chat-ref-link {
+  display: inline;
+  padding: 0;
+  font: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}

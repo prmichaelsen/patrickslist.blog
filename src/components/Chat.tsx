@@ -15,7 +15,7 @@
 //   Button hides when already on /ask.
 //   Rec detail on mobile is owned by /ask itself.
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { MessageCircle, ChevronRight, ChevronDown } from 'lucide-react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { Modal } from './Modal'
@@ -23,6 +23,7 @@ import { RecDetailContent } from './RecDetail'
 import { MessageList } from './MessageList'
 import { Composer } from './Composer'
 import { PanelResizeHandle } from './PanelResizeHandle'
+import { focusComposer } from '~/lib/focus'
 import { useChatState } from '~/lib/useChatState'
 import { useRecOverlay } from '~/lib/useRecOverlay'
 import { usePanelResize } from '~/lib/usePanelResize'
@@ -84,7 +85,7 @@ function ChatContent({
         </span>
         {messages.length > 0 && (
           <button
-            onClick={onNewChat}
+            onClick={(e) => { focusComposer(e.currentTarget); onNewChat() }}
             style={{
               padding: '4px 10px', fontFamily: 'var(--font-sans)', fontSize: '11px',
               textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink)',
@@ -134,6 +135,19 @@ export function Chat() {
   const [isDesktop,  setIsDesktop]  = useState(false)
   const [deskDocked, setDeskDocked] = useState(true)
   const resize = usePanelResize()
+
+  // Collapse and expand replace the pressed button: name what takes focus next.
+  const focusNext = useRef<string | null>(null)
+  useEffect(() => {
+    if (!focusNext.current) return
+    document.querySelector<HTMLElement>(focusNext.current)?.focus()
+    focusNext.current = null
+  }, [deskDocked])
+  function setDocked(docked: boolean) {
+    focusNext.current = docked ? '#pl-chat-panel textarea' : '.ask-pat-pill'
+    setDeskDocked(docked)
+    saveDeskDocked(docked)
+  }
   const { panelW } = resize
 
   // Desktop-only rec detail overlay
@@ -181,19 +195,20 @@ export function Chat() {
           // Docked right panel
           <div
             id="pl-chat-panel"
+            data-chat-root
             className="pl-chat-panel"
             style={{ position: 'fixed', top: 0, right: 0, width: `${panelW}px`, height: '100dvh', display: 'flex', flexDirection: 'column', zIndex: 500 }}
           >
             <PanelResizeHandle {...resize} />
 
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', paddingLeft: '8px', minHeight: 0 }}>
-              <ChatContent {...chatContentProps} onClose={() => { setDeskDocked(false); saveDeskDocked(false) }} isDesktopPanel={true} />
+              <ChatContent {...chatContentProps} onClose={() => setDocked(false)} isDesktopPanel={true} />
             </div>
           </div>
         ) : (
           // Collapsed pill
           <button
-            onClick={() => { setDeskDocked(true); saveDeskDocked(true) }}
+            onClick={() => setDocked(true)}
             aria-label="Open Ask Pat chat"
             className="ask-pat-pill"
           >

@@ -40,7 +40,7 @@ export function renderSpans(text: string, keyOff = 0): React.ReactNode[] {
 
 /**
  * Render an AI message text, turning each ref name into an inline button.
- * Ref names longer than others are matched first to avoid partial overlaps.
+ * Bold is split off first, so a ref name inside **bold** keeps its bold.
  */
 export function renderTextWithRefs(
   text:       string,
@@ -49,38 +49,33 @@ export function renderTextWithRefs(
 ): React.ReactNode[] {
   if (!refs || refs.length === 0) return renderSpans(text)
 
+  // Longer names are matched first to avoid partial overlaps.
   const sorted  = [...refs].sort((a, b) => b.name.length - a.name.length)
-  const pattern = sorted.map(r => escapeRe(r.name)).join('|')
-  const regex   = new RegExp(`(${pattern})`)
-  const parts   = text.split(regex)
+  const regex   = new RegExp(`(${sorted.map(r => escapeRe(r.name)).join('|')})`)
 
-  const nodes: React.ReactNode[] = []
-  parts.forEach((part, i) => {
-    if (!part) return
-    const ref = sorted.find(r => r.name === part)
-    if (ref) {
-      nodes.push(
+  function withRefs(segment: string, keyOff: number): React.ReactNode[] {
+    return segment.split(regex).flatMap((part, i): React.ReactNode[] => {
+      if (!part) return []
+      const ref = sorted.find(r => r.name === part)
+      if (!ref) return renderSpans(part, keyOff + i * 1000)
+      return [
         <button
-          key={`ref-${i}`}
+          key={`ref-${keyOff}-${i}`}
           onClick={() => onRecClick(ref.slug, ref.name)}
-          style={{
-            color:          'var(--balance)',
-            textDecoration: 'underline',
-            background:     'none',
-            border:         'none',
-            padding:        0,
-            font:           'inherit',
-            cursor:         'pointer',
-            display:        'inline',
-          }}
+          className="chat-ref-link"
           aria-label={`Open ${ref.name} details`}
         >
           {part}
         </button>,
-      )
-    } else {
-      nodes.push(...renderSpans(part, i * 1000))
+      ]
+    })
+  }
+
+  return text.split(/(\*\*[^*\n]+\*\*)/g).flatMap((segment, i): React.ReactNode[] => {
+    const keyOff = i * 1_000_000
+    if (/^\*\*[^*\n]+\*\*$/.test(segment)) {
+      return [<strong key={`b-${i}`}>{withRefs(segment.slice(2, -2), keyOff)}</strong>]
     }
+    return withRefs(segment, keyOff)
   })
-  return nodes
 }

@@ -18,6 +18,7 @@ import { Modal } from '~/components/Modal'
 import { RecDetailContent } from '~/components/RecDetail'
 import { MessageList } from '~/components/MessageList'
 import { Composer } from '~/components/Composer'
+import { focusComposer, fromKeyboard } from '~/lib/focus'
 import { useChatState } from '~/lib/useChatState'
 import { useRecOverlay } from '~/lib/useRecOverlay'
 
@@ -47,6 +48,7 @@ function AskPage() {
       {/* ── Ask page root — Cleanbook flex-column pattern ── */}
       <div
         id="ask-page-root"
+        data-chat-root
         style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}
       >
         {/* Header — flex none */}
@@ -65,7 +67,10 @@ function AskPage() {
           </span>
           {messages.length > 0 && (
             <button
-              onClick={handleNewChat}
+              onClick={(e) => {
+                if (fromKeyboard(e)) focusComposer(e.currentTarget)
+                handleNewChat()
+              }}
               style={{
                 padding: '4px 10px', fontFamily: 'var(--font-sans)', fontSize: '11px',
                 textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink)',

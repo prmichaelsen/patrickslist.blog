@@ -10,6 +10,7 @@ import React, { useEffect, useRef } from 'react'
 import { WELCOME_TEXT } from '~/lib/chat-storage'
 import { EXAMPLE_BADGES, renderTextWithRefs } from '~/lib/chat-render'
 import type { Message, RecRef } from '~/lib/chat-storage'
+import { focusComposer, fromKeyboard } from '~/lib/focus'
 import { scrollBehavior } from '~/utils/motion'
 
 export function MessageList({
@@ -28,15 +29,18 @@ export function MessageList({
   onRecClick: (slug: string, name: string) => void
   style?:     React.CSSProperties
 }) {
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   // Scroll to bottom on new messages or when loading state changes
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: scrollBehavior() })
+    // Scroll the list itself: scrollIntoView also moves where the first Tab starts.
+    const list = scrollRef.current
+    list?.scrollTo?.({ top: list.scrollHeight, behavior: scrollBehavior() })
   }, [messages, loading])
 
   return (
     <div
+      ref={scrollRef}
       style={{
         flex:                    1,
         overflowY:               'auto',
@@ -71,7 +75,10 @@ export function MessageList({
             {EXAMPLE_BADGES.map(({ label, Icon }) => (
               <button
                 key={label}
-                onClick={() => onBadgeTap(label)}
+                onClick={(e) => {
+                  if (fromKeyboard(e)) focusComposer(e.currentTarget)
+                  onBadgeTap(label)
+                }}
                 className="chat-example-badge"
               >
                 <Icon size={15} />
@@ -130,7 +137,6 @@ export function MessageList({
           {error}
         </p>
       )}
-      <div ref={bottomRef} />
     </div>
   )
 }

@@ -94,8 +94,9 @@ export function usePanelResize() {
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     const next: Record<string, () => number> = {
-      ArrowRight: () => Math.min(panelMaxW(), panelW + KEY_STEP),
-      ArrowLeft:  () => Math.max(PANEL_MIN_W, panelW - KEY_STEP),
+      // The handle is the panel's left edge, so each arrow moves it that way.
+      ArrowLeft:  () => Math.min(panelMaxW(), panelW + KEY_STEP),
+      ArrowRight: () => Math.max(PANEL_MIN_W, panelW - KEY_STEP),
       Home:       () => panelMaxW(),
       End:        () => PANEL_MIN_W,
     }

@@ -39,6 +39,8 @@ export function Composer({
 
   function handleSendClick() {
     onSend()
+    // The button is disabled while Pat answers; keep focus in the chat box.
+    textareaRef.current?.focus()
     if (textareaRef.current) textareaRef.current.style.height = 'auto'
   }
 
@@ -63,7 +65,7 @@ export function Composer({
         onChange={handleChange}
         onKeyDown={handleKey}
         placeholder="Ask about the area…"
-        disabled={loading}
+        readOnly={loading}
         aria-label="Chat message"
         className="chat-composer-textarea"
       />
