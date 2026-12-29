@@ -66,6 +66,7 @@ export function Composer({
         onKeyDown={handleKey}
         placeholder="Ask about the area…"
         readOnly={loading}
+        maxLength={500}
         aria-label="Chat message"
         className="chat-composer-textarea"
       />

@@ -2,11 +2,11 @@
  * useChatState — shared Ask Pat chat state hook.
  *
  * Encapsulates message/session state, localStorage hydration,
- * the send() function, and new-chat reset. Used by both the
- * desktop panel (Chat.tsx) and the mobile page (ask.tsx).
+ * the send() function, and new-chat reset. ChatProvider (chat-store.tsx)
+ * calls it once; the desktop panel and /ask share that one state.
  */
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { buildChatRequestBody } from '~/utils/chat-history'
 import {
   loadMessages,
@@ -56,6 +56,9 @@ export function useChatState(): ChatState {
   const [loading,   setLoading]   = useState(false)
   const [error,     setError]     = useState<string | null>(null)
 
+  // New chat bumps this, so a reply still in flight is dropped.
+  const generation = useRef(0)
+
   // Hydrate from localStorage after mount (unavailable on server).
   // The mount-only [] effect is the correct SSR-safe pattern.
   useEffect(() => {
@@ -80,19 +83,30 @@ export function useChatState(): ChatState {
     saveMessages(nextMessages)
     setLoading(true)
 
+    const mine  = generation.current
+    const stale = () => mine !== generation.current
+    // A failed send leaves no bubble, so typed text goes back in the box.
+    function fail(message: string) {
+      setError(message)
+      setMessages(messages)
+      saveMessages(messages)
+      if (!override) setInput(current => current || text)
+    }
+
     try {
       let data = await postChat(text, messages)
+      if (stale()) return
       // A visitor with no server-issued session must pass Turnstile once.
       if (data.needs_turnstile) {
         let token: string | null = null
         try { token = await getTurnstileToken() } catch { /* shown below */ }
+        if (stale()) return
         if (!token) {
-          setError('Could not verify you are human. Reload the page and try again.')
-          setMessages(messages)
-          saveMessages(messages)
+          fail('Could not verify you are human. Reload the page and try again.')
           return
         }
         data = await postChat(text, messages, token)
+        if (stale()) return
       }
 
       if (data.session_id) {
@@ -106,20 +120,18 @@ export function useChatState(): ChatState {
         setMessages(withReply)
         saveMessages(withReply)
       } else if (data.error) {
-        setError(data.error)
-        setMessages(messages)
-        saveMessages(messages)
+        fail(data.error)
       }
     } catch {
-      setError('Could not reach the chat. Check your connection and try again.')
-      setMessages(messages)
-      saveMessages(messages)
+      if (!stale()) fail('Could not reach the chat. Check your connection and try again.')
     } finally {
-      setLoading(false)
+      if (!stale()) setLoading(false)
     }
   }
 
   function handleNewChat(): void {
+    generation.current += 1
+    setLoading(false)
     clearStorage()
     setMessages([])
     setSessionId(null)

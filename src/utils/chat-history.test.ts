@@ -251,7 +251,7 @@ describe('buildChatRequestBody', () => {
 // The call site was centralised into lib/useChatState.ts so both
 // ask.tsx and Chat.tsx go through the hook. The contract test now
 // checks the hook (the single implementation) and verifies the two
-// surfaces use the hook rather than hand-rolling the body themselves.
+// surfaces read its shared state (useChat) rather than hand-rolling the body.
 const CHAT_HOOK = resolve(__dirname, '../lib/useChatState.ts')
 const CHAT_SURFACES = [
   resolve(__dirname, '../routes/ask.tsx'),
@@ -264,13 +264,13 @@ describe('POST /api/chat caller contract', () => {
     expect(src, 'lib/useChatState.ts: must call buildChatRequestBody').toContain('buildChatRequestBody')
   })
 
-  it('every surface delegates to useChatState (not hand-rolling the body)', () => {
+  it('every surface reads the shared chat state (not hand-rolling the body)', () => {
     for (const file of CHAT_SURFACES) {
       const src = readFileSync(file, 'utf-8')
       expect(
         src,
-        `${file.split('/').slice(-2).join('/')}: must use useChatState hook`,
-      ).toContain('useChatState')
+        `${file.split('/').slice(-2).join('/')}: must use useChat`,
+      ).toContain('= useChat()')
     }
   })
 })

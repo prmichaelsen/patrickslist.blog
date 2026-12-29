@@ -74,3 +74,9 @@ export function searchRecs(
     .map(([id]) => recs.find(r => r.id === id)!)
     .filter(Boolean)
 }
+
+/** The recs named by `slugs`, in that order (best first). Unknown slugs are skipped. */
+export function pickRanked<T extends { slug: string }>(recs: T[], slugs: string[]): T[] {
+  const bySlug = new Map(recs.map(r => [r.slug, r]))
+  return [...new Set(slugs)].flatMap(slug => bySlug.get(slug) ?? [])
+}
