@@ -44,7 +44,7 @@ export async function handleSearchAi(
   let body: { query?: string }
   try { body = await request.json() } catch { return json({ error: 'Invalid JSON' }, 400) }
 
-  const rawQuery = (body.query ?? '').trim()
+  const rawQuery = (typeof body?.query === 'string' ? body.query : '').trim()
   if (!rawQuery || rawQuery.length < 3 || rawQuery.length > 200) {
     return json({ recs: [], cached: false })
   }

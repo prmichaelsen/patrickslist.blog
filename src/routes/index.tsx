@@ -5,7 +5,7 @@ import { HomeHero } from '~/components/HomeHero'
 import { SearchControls } from '~/components/SearchControls'
 import { AiBadgeRow } from '~/components/AiBadgeRow'
 import { RecGrid } from '~/components/RecGrid'
-import { buildFuseIndex, searchRecs } from '~/lib/search'
+import { buildFuseIndex, pickRanked, searchRecs } from '~/lib/search'
 import { useAiSearch } from '~/lib/useAiSearch'
 import { seo, SITE_ORIGIN } from '~/utils/seo'
 import { getHomeDataFn } from '~/utils/serverFns'
@@ -45,8 +45,7 @@ function HomePage() {
 
   const aiFiltered: Recommendation[] = React.useMemo(() => {
     if (!aiShowing || aiRecs.length === 0) return []
-    const slugSet = new Set(aiRecs.map(a => a.slug))
-    return recs.filter(r => slugSet.has(r.slug) && (!category || r.category === category))
+    return pickRanked(recs, aiRecs.map(a => a.slug)).filter(r => !category || r.category === category)
   }, [aiShowing, aiRecs, recs, category])
 
   const displayList  = aiShowing && aiRecs.length > 0 ? aiFiltered : filtered

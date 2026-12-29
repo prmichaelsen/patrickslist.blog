@@ -8,8 +8,8 @@
 //   iOS resizes the layout viewport around the keyboard naturally; the flex
 //   column shrinks, the composer stays at the bottom, messages scroll.
 //
-// Desktop (>=1024px): renders correctly but the site-level Chat component
-// shows the docked panel instead, so desktop users won't normally land here.
+// Desktop (>=1024px): this page is the only chat view; the site-level Chat
+// component renders nothing on /ask.
 
 import React from 'react'
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
@@ -19,7 +19,7 @@ import { RecDetailContent } from '~/components/RecDetail'
 import { MessageList } from '~/components/MessageList'
 import { Composer } from '~/components/Composer'
 import { focusComposer, fromKeyboard } from '~/lib/focus'
-import { useChatState } from '~/lib/useChatState'
+import { useChat } from '~/lib/chat-store'
 import { useRecOverlay } from '~/lib/useRecOverlay'
 
 export const Route = createFileRoute('/ask')({
@@ -31,7 +31,7 @@ function AskPage() {
   const navigate = useNavigate()
   const router   = useRouter()
 
-  const { messages, input, setInput, loading, error, send, handleNewChat } = useChatState()
+  const { messages, input, setInput, loading, error, send, handleNewChat } = useChat()
 
   const { openRecData, handleOpenRec } = useRecOverlay()
 

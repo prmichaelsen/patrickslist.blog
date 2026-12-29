@@ -38,7 +38,7 @@ export async function handleChat(
   }
   try { body = await request.json() } catch { return err('Invalid JSON', 400) }
 
-  const message = (body.message ?? '').trim()
+  const message = (typeof body?.message === 'string' ? body.message : '').trim()
   if (!message || message.length > 500) return err('Message must be 1–500 characters.', 400)
 
   if (await isRateLimited(env.KV, ip)) {

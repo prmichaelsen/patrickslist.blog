@@ -36,6 +36,7 @@ import { getPublishedCardData, getPublishedUpdatedAt } from './utils/db'
 
 const SITE_ORIGIN = 'https://patrickslist.blog'
 const KV_OG_TTL_S = 30 * 24 * 3600 // 30 days
+const FALLBACK_TTL_S = 300 // home card standing in for a place card
 // Committed static home card — served for /og/home and as fallback for any
 // failed Browser Rendering request. /og/* must always return image/png.
 const STATIC_HOME_OG_URL = `${SITE_ORIGIN}/og-home.png`
@@ -50,7 +51,7 @@ const STATIC_HOME_OG_URL = `${SITE_ORIGIN}/og-home.png`
  *   3. 1×1 transparent PNG — absolute last resort so the response is always
  *      image/png and /og/* never returns a non-image.
  */
-async function fetchStaticHomePng(env?: Env): Promise<Response> {
+async function fetchStaticHomePng(env?: Env, maxAge = FALLBACK_TTL_S): Promise<Response> {
   // 1. CF Workers Assets binding
   if (env?.ASSETS) {
     try {
@@ -60,7 +61,7 @@ async function fetchStaticHomePng(env?: Env): Promise<Response> {
         return new Response(data, {
           headers: {
             'Content-Type':  'image/png',
-            'Cache-Control': `public, max-age=${KV_OG_TTL_S}, s-maxage=${KV_OG_TTL_S}`,
+            'Cache-Control': `public, max-age=${maxAge}, s-maxage=${maxAge}`,
             'X-OG-Cache':    'STATIC',
           },
         })
@@ -78,7 +79,7 @@ async function fetchStaticHomePng(env?: Env): Promise<Response> {
       return new Response(data, {
         headers: {
           'Content-Type':  'image/png',
-          'Cache-Control': `public, max-age=${KV_OG_TTL_S}, s-maxage=${KV_OG_TTL_S}`,
+          'Cache-Control': `public, max-age=${maxAge}, s-maxage=${maxAge}`,
           'X-OG-Cache':    'STATIC',
         },
       })
@@ -146,7 +147,7 @@ export async function handleOgImage(
   // Home and about pages point their og:image at /og-home.png directly;
   // this route exists for backward compat (old embeds).
   if (path === '/og/home') {
-    return fetchStaticHomePng(env)
+    return fetchStaticHomePng(env, KV_OG_TTL_S)
   }
 
   // /og/r/:slug — Browser Rendering pipeline with static-PNG fallback.

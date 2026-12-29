@@ -12,7 +12,7 @@
 // Mobile (<1024px):
 //   Round floating button NAVIGATES to /ask — a real page (100dvh flex
 //   column, Cleanbook pattern). No overlay, no body scroll lock.
-//   Button hides when already on /ask.
+//   Nothing from this component renders on /ask.
 //   Rec detail on mobile is owned by /ask itself.
 
 import React, { useState, useEffect, useRef } from 'react'
@@ -24,7 +24,8 @@ import { MessageList } from './MessageList'
 import { Composer } from './Composer'
 import { PanelResizeHandle } from './PanelResizeHandle'
 import { focusComposer } from '~/lib/focus'
-import { useChatState } from '~/lib/useChatState'
+import { useChat } from '~/lib/chat-store'
+import type { ChatState } from '~/lib/useChatState'
 import { useRecOverlay } from '~/lib/useRecOverlay'
 import { usePanelResize } from '~/lib/usePanelResize'
 
@@ -56,7 +57,7 @@ function ChatContent({
   onRecClick,
   isDesktopPanel,
 }: {
-  messages:       ReturnType<typeof useChatState>['messages']
+  messages:       ChatState['messages']
   loading:        boolean
   error:          string | null
   input:          string
@@ -129,7 +130,7 @@ export function Chat() {
   const isOnAskPage = routerState.location.pathname === '/ask'
 
   // Chat state (messages, send, etc.)
-  const { messages, input, setInput, loading, error, send, handleNewChat } = useChatState()
+  const { messages, input, setInput, loading, error, send, handleNewChat } = useChat()
 
   // Desktop panel state
   const [isDesktop,  setIsDesktop]  = useState(false)
@@ -167,10 +168,10 @@ export function Chat() {
 
   // Update CSS variable so the layout can pad right for the docked panel
   useEffect(() => {
-    const width = isDesktop && deskDocked ? `${panelW}px` : '0px'
+    const width = isDesktop && deskDocked && !isOnAskPage ? `${panelW}px` : '0px'
     document.body.style.setProperty('--pl-panel-w', width)
     return () => { document.body.style.setProperty('--pl-panel-w', '0px') }
-  }, [isDesktop, deskDocked, panelW])
+  }, [isDesktop, deskDocked, isOnAskPage, panelW])
 
   // ── Chat event handlers ────────────────────────────────────────────────────
 
@@ -187,6 +188,9 @@ export function Chat() {
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
+
+  // /ask is itself the chat view; a panel or button beside it would repeat it.
+  if (isOnAskPage) return null
 
   return (
     <>
@@ -218,16 +222,14 @@ export function Chat() {
         )
       ) : (
         // Mobile: floating button navigates to /ask
-        !isOnAskPage && (
-          <button
-            onClick={() => void navigate({ to: '/ask' })}
-            aria-label="Ask Pat"
-            className="ask-pat-btn"
-          >
-            <MessageCircle size={24} />
-            Ask Pat
-          </button>
-        )
+        <button
+          onClick={() => void navigate({ to: '/ask' })}
+          aria-label="Ask Pat"
+          className="ask-pat-btn"
+        >
+          <MessageCircle size={24} />
+          Ask Pat
+        </button>
       )}
 
       {/* Rec detail overlay — desktop only */}

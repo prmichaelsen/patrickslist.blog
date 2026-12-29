@@ -100,7 +100,7 @@ export const SYNONYMS: Record<string, string[]> = {
  */
 export function expandTerm(term: string): string[] {
   const lower = term.toLowerCase().trim()
-  const syns  = SYNONYMS[lower] ?? []
+  const syns  = (Object.hasOwn(SYNONYMS, lower) ? SYNONYMS[lower] : [])
   return [lower, ...syns]
 }
 

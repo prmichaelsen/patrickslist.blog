@@ -9,6 +9,7 @@ import {
 import appCss from '~/index.css?url'
 import { seo } from '~/utils/seo'
 import { Chat } from '~/components/Chat'
+import { ChatProvider } from '~/lib/chat-store'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -47,28 +48,30 @@ function RootLayout() {
         <HeadContent />
       </head>
       <body>
-        {/*
-          id="page-root" — layout wrapper.
-          --pl-panel-w is set by Chat.tsx to panelW when the desktop panel
-          is docked, shifting the content left of the panel.
-        */}
-        <div
-          id="page-root"
-          style={{
-            minHeight: '100dvh',
-            display: 'flex',
-            flexDirection: 'column',
-            paddingRight: 'var(--pl-panel-w, 0px)',
-            // --pl-panel-transition-dur is set to '0s' by Chat.tsx while the
-            // resize handle is being dragged so the content tracks instantly.
-            transition: 'padding-right var(--pl-panel-transition-dur, 0.2s)',
-          }}
-        >
-          <Outlet />
-        </div>
+        <ChatProvider>
+          {/*
+            id="page-root" — layout wrapper.
+            --pl-panel-w is set by Chat.tsx to panelW when the desktop panel
+            is docked, shifting the content left of the panel.
+          */}
+          <div
+            id="page-root"
+            style={{
+              minHeight: '100dvh',
+              display: 'flex',
+              flexDirection: 'column',
+              paddingRight: 'var(--pl-panel-w, 0px)',
+              // --pl-panel-transition-dur is set to '0s' by Chat.tsx while the
+              // resize handle is being dragged so the content tracks instantly.
+              transition: 'padding-right var(--pl-panel-transition-dur, 0.2s)',
+            }}
+          >
+            <Outlet />
+          </div>
+          {/* Floating chat button + overlays (renders on every page) */}
+          <Chat />
+        </ChatProvider>
         <Scripts />
-        {/* Floating chat button + overlays (renders on every page) */}
-        <Chat />
         {/* Portal target for Modal components */}
         <div id="modal-root" />
       </body>
