@@ -9,6 +9,7 @@ import {
 import appCss from '~/index.css?url'
 import { seo } from '~/utils/seo'
 import { Chat } from '~/components/Chat'
+import { NotFound } from '~/components/NotFound'
 import { ChatProvider } from '~/lib/chat-store'
 
 export const Route = createRootRoute({
@@ -39,6 +40,7 @@ export const Route = createRootRoute({
     ],
   }),
   component: RootLayout,
+  notFoundComponent: () => <NotFound title="Page not found" />,
 })
 
 function RootLayout() {

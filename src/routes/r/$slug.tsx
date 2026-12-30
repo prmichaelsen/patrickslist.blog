@@ -1,5 +1,6 @@
 import React from 'react'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
+import { NotFound } from '~/components/NotFound'
 import { CATEGORY_LABELS } from '~/utils/types'
 import type { Recommendation } from '~/utils/types'
 import { Layout } from '~/components/Layout'
@@ -46,13 +47,7 @@ export const Route = createFileRoute('/r/$slug')({
     if (!result.rec) throw notFound()
     return { rec: result.rec, mapsKey: result.mapsKey }
   },
-  notFoundComponent: () => (
-    <Layout>
-      <p style={{ color: 'var(--muted)', marginTop: '40px' }}>
-        Place not found. <Link to="/" style={{ textDecoration: 'underline wavy var(--fluo)' }}>Back to the list</Link>
-      </p>
-    </Layout>
-  ),
+  notFoundComponent: () => <NotFound title="Place not found" />,
   component: DetailPage,
 })
 

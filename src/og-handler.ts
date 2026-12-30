@@ -14,7 +14,7 @@
  *                      never return a non-image to a crawler.
  *
  * KV key schema:
- *   og:v2:r:{slug}:{v}  → place card PNG, v = updated_at unix timestamp
+ *   og:v2:r:{slug}:{v}  → place card PNG, v = updated_at in milliseconds
  *   (bumped v1→v2 on 2026-12-11 to bust stale no-excerpt cards with tag-stretch bug)
  *
  * URL schema:
@@ -236,9 +236,7 @@ export async function handleOgImage(
  *   curl -X POST https://patrickslist.blog/api/admin/og-regen \
  *     -H "Authorization: Bearer <WRITE_TOKEN>" \
  *     -H "Content-Type: application/json" \
- *     -d '{"key":"og:v2:r:chino-bandido:1733920800"}'
- *
- * Or use the helper script: scripts/regen-og.sh
+ *     -d '{"key":"og:v2:r:chino-bandido:1798452719136"}'
  */
 export async function handleOgRegen(request: Request, env: Env): Promise<Response> {
   const auth = request.headers.get('Authorization')
@@ -261,8 +259,8 @@ export async function handleOgRegen(request: Request, env: Env): Promise<Respons
     })
   }
 
-  // This token refreshes images only. The same namespace holds the spend
-  // counters and sessions.
+  // This token refreshes images only. The same namespace holds sessions and
+  // rate-limit counters.
   if (!body.key.startsWith('og:')) {
     return new Response('{"error":"key must start with og:"}', {
       status: 400,
