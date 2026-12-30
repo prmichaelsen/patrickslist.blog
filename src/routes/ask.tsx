@@ -10,6 +10,8 @@
 //
 // Desktop (>=1024px): this page is the only chat view; the site-level Chat
 // component renders nothing on /ask.
+// On a wide screen the header, messages and composer share one centred column
+// of at most COLUMN px, so a reply's lines stay short enough to read.
 
 import React from 'react'
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
@@ -21,6 +23,10 @@ import { Composer } from '~/components/Composer'
 import { focusComposer, fromKeyboard } from '~/lib/focus'
 import { useChat } from '~/lib/chat-store'
 import { useRecOverlay } from '~/lib/useRecOverlay'
+
+const COLUMN = 720
+/** Side padding that centres a COLUMN-wide column, never less than `min` px. */
+const gutter = (min: number) => `max(${min}px, calc((100% - ${COLUMN}px) / 2))`
 
 export const Route = createFileRoute('/ask')({
   head: () => ({ meta: [{ title: "Ask Pat — Patrick's List" }] }),
@@ -46,7 +52,7 @@ function AskPage() {
   return (
     <>
       {/* ── Ask page root — Cleanbook flex-column pattern ── */}
-      <div
+      <main
         id="ask-page-root"
         data-chat-root
         style={{ height: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}
@@ -55,16 +61,17 @@ function AskPage() {
         <div style={{
           display:      'flex',
           alignItems:   'center',
-          padding:      '0 8px 0 16px',
+          paddingLeft:  gutter(16),
+          paddingRight: gutter(8),
           height:       'var(--pl-header-h, 56px)',
           flexShrink:   0,
           borderBottom: '2px solid var(--ink)',
           background:   'var(--paper)',
           gap:          '8px',
         }}>
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: '20px', color: 'var(--ink)', flex: 1, lineHeight: 1 }}>
+          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 400, color: 'var(--ink)', flex: 1, lineHeight: 1, margin: 0 }}>
             Ask Pat
-          </span>
+          </h1>
           {messages.length > 0 && (
             <button
               onClick={(e) => {
@@ -96,6 +103,7 @@ function AskPage() {
           error={error}
           onBadgeTap={(text) => void send(text)}
           onRecClick={handleOpenRec}
+          style={{ paddingLeft: gutter(16), paddingRight: gutter(16) }}
         />
 
         {/* Composer — flex none, safe-area padding at bottom */}
@@ -104,8 +112,9 @@ function AskPage() {
           loading={loading}
           onChange={setInput}
           onSend={() => void send()}
+          style={{ paddingLeft: gutter(12), paddingRight: gutter(12) }}
         />
-      </div>
+      </main>
 
       {/* Rec detail — stacked Modal, no keyboard involved */}
       {openRecData && (

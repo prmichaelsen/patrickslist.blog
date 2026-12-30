@@ -80,3 +80,9 @@ export function pickRanked<T extends { slug: string }>(recs: T[], slugs: string[
   const bySlug = new Map(recs.map(r => [r.slug, r]))
   return [...new Set(slugs)].flatMap(slug => bySlug.get(slug) ?? [])
 }
+
+/** What the home page announces after a search or filter change. */
+export function matchCount(n: number): string {
+  if (n === 0) return 'No places match'
+  return n === 1 ? '1 place' : `${n} places`
+}

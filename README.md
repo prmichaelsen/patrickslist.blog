@@ -24,10 +24,13 @@ Handled in `src/worker.ts` and `src/api-handler.ts`:
 Worker secrets and vars (`worker-configuration.d.ts`):
 
 - `GATEWAY_TOKEN` — token for the AI gateway at `gateway.reflecttech.ai`.
-- `CHAT_ENABLED` — `1` turns on `/api/chat`; anything else disables it.
+- `CHAT_ENABLED` — `1` turns on `/api/chat` and `/api/search-ai`; anything
+  else disables both.
 - `MONTHLY_SPEND_CAP_USD` — monthly AI cap; default $50
   (`DEFAULT_MONTHLY_CAP` in `src/api/constants.ts`). Enforced at 90% of
-  the cap because KV cannot do atomic increments.
+  the cap because calls already in flight are still paid for. Spend is
+  counted in the D1 table `ai_spend` (keys `month:YYYY-MM` and
+  `session:<id>`), not in KV.
 - `TURNSTILE_SECRET_KEY` — server side of Cloudflare Turnstile. The
   site key is public and lives in `src/lib/turnstile.ts`.
 - `WRITE_TOKEN` — bearer token for admin endpoints.
@@ -38,6 +41,7 @@ Limits the code enforces (keep them when changing the AI paths):
 - Ask Pat: a visitor with no server-issued session must pass an
   invisible Turnstile check; the server answers `400 needs_turnstile`
   until a token arrives.
+- Ask Pat: 10 messages per IP per 10 minutes.
 - $1 per anonymous session (`SESSION_CAP`).
 - AI search: 20 uncached searches per IP per 10 minutes
   (`SEARCH_RL_LIMIT`); results cached 24 hours in KV.
@@ -63,12 +67,17 @@ static home PNG rather than returning an error.
 **Force-regen a cached image:**
 ```bash
 # Delete the KV entry so the next request re-renders
-# Place page (slug = chino-bandido, updated_at = 1733920800)
+# Place page (slug = chino-bandido). updated_at is in milliseconds; read it
+# from /api/recommendations/<slug>. The reply says "deleted" even when no
+# such key exists.
 curl -X POST https://patrickslist.blog/api/admin/og-regen \
   -H "Authorization: Bearer <WRITE_TOKEN>" \
   -H "Content-Type: application/json" \
-  -d '{"key":"og:v2:r:chino-bandido:1733920800"}'
+  -d '{"key":"og:v2:r:chino-bandido:1798452719136"}'
 ```
+
+`scripts/regen-og.sh <slug> <updated_at>` does the same, with `WRITE_TOKEN`
+from the environment.
 
 **Rate limit:** KV is cache-first. Crawlers that repeatedly hit `/og/*`
 get the cached PNG after the first render — no per-request puppeteer cost.
@@ -80,11 +89,12 @@ edits ≈ under 50 renders/month, well within free tier.
 ## Place audit + weekly checker
 
 The `place_audit` table (migration 0008) records every change to a
-recommendation made by the weekly place checker. It is append-only —
-never delete rows.
+recommendation made by the weekly place checker, or by a migration that
+corrects a place. It is append-only — never delete rows.
 
 Columns: `id` (ULID-like), `place` (slug), `field`
-(`external_url` | `hours_json` | `status` | `closure_flag`), `old`, `new`,
+(`external_url` | `hours_json` | `status` | `closure_flag` | `address` |
+`lat_lng`), `old`, `new`,
 `source_url`, `source_excerpt`, `fetched_at`, `written_by`,
 `created_at`.
 
@@ -137,44 +147,23 @@ itself, with values escaped by `esc()` in
 
 ```
 src/
-  api/            per-route API handlers (chat.ts, search.ts)
-                  + shared helpers (gateway.ts, kv-session.ts, constants.ts,
-                  outdoors-guidance.ts, http.ts, spend-guard.ts,
-                  rec-context.ts)
+  api/            per-route API handlers (chat, search) and their helpers
   api-handler.ts  /api/* router — health, recommendations and categories
                   inline (D1 queries); chat and search delegate to src/api/
   components/     one React component per file (PascalCase.tsx)
-                  AiBadgeRow  — AI search badge row
-                  Chat        — floating / docked chat panel (Ask Pat)
-                  Composer    — chat message input + send button
-                  HomeHero    — large rotated heading on home page
-                  Layout      — page wrapper + header
-                  MessageList — chat message list with auto-scroll
-                  Modal       — generic overlay (mobile sheet / desktop modal)
-                  PanelResizeHandle — drag handle of the docked chat panel
-                  RecCard     — recommendation card
-                  RecDetail   — recommendation detail panel (used in chat)
-                  RecGrid     — results card grid
-                  SearchControls — search input + category filter buttons
-                  SiteFooter  — site footer, rendered once from Layout on all
-                                Layout-wrapped pages (/, /r/$slug, /about).
-                                Not rendered on /ask (full-screen layout).
-  lib/            pure client-side logic + React hooks
-                  chat-render.tsx   — text rendering helpers, example badges
-                  chat-storage.ts   — localStorage types, load/save helpers
-                  search.ts         — Fuse.js index builder + search runner
-                  turnstile.ts      — Turnstile widget loader + token fetch
-                  useAiSearch.ts    — AI search hook (debounce, cache, state)
-                  useChatState.ts   — chat state hook (send, persist, new chat)
-                  usePanelResize.ts — docked panel width (drag, keys, storage)
-                  useRecOverlay.ts  — rec detail overlay opened from chat
-  routes/         file-based routes — thin: loader, head/meta, component composition
-  utils/          shared server + edge helpers: db, seo, types, serverFns,
-                  chat-history, parse-chat-response,
-                  modal-lock, modal-focus, motion
-  data/           static data (synonyms, seed content)
-  styles/         CSS (styles.css + component-area partials)
+  lib/            client-side logic and React hooks (chat state, search,
+                  focus, Turnstile)
+  routes/         file-based routes — thin: loader, head/meta, component
+                  composition
+  utils/          shared server and edge helpers (db, seo, types, server
+                  functions, dates)
+  data/           search synonyms (place data lives in migrations/)
+  index.css       all the CSS
 ```
+
+`index.css` is over the 300-line limit on purpose: it is one design-system
+sheet whose rule order matters, and the CSS tests in `tests/` inject it whole.
+Look in `lib/` and `utils/` before writing a helper.
 
 Rules:
 - Route files compose; they don't define. No icons, label maps, helpers, or

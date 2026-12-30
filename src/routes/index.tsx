@@ -5,7 +5,7 @@ import { HomeHero } from '~/components/HomeHero'
 import { SearchControls } from '~/components/SearchControls'
 import { AiBadgeRow } from '~/components/AiBadgeRow'
 import { RecGrid } from '~/components/RecGrid'
-import { buildFuseIndex, pickRanked, searchRecs } from '~/lib/search'
+import { buildFuseIndex, matchCount, pickRanked, searchRecs } from '~/lib/search'
 import { useAiSearch } from '~/lib/useAiSearch'
 import { seo, SITE_ORIGIN } from '~/utils/seo'
 import { getHomeDataFn } from '~/utils/serverFns'
@@ -68,6 +68,10 @@ function HomePage() {
         onShow={() => setAiShowing(s => !s)}
         query={q}
       />
+      {/* Always mounted, so a screen reader hears the count change (WCAG 4.1.3). */}
+      <p role="status" className="sr-only">
+        {q.trim() || category ? matchCount(displayList.length) : ''}
+      </p>
       <RecGrid
         recs={displayList}
         query={q}
