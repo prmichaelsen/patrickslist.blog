@@ -237,6 +237,8 @@ export async function handleOgImage(
  *     -H "Authorization: Bearer <WRITE_TOKEN>" \
  *     -H "Content-Type: application/json" \
  *     -d '{"key":"og:v2:r:chino-bandido:1798452719136"}'
+ *
+ * Or use the helper script: scripts/regen-og.sh
  */
 export async function handleOgRegen(request: Request, env: Env): Promise<Response> {
   const auth = request.headers.get('Authorization')

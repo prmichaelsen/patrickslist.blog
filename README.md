@@ -76,6 +76,9 @@ curl -X POST https://patrickslist.blog/api/admin/og-regen \
   -d '{"key":"og:v2:r:chino-bandido:1798452719136"}'
 ```
 
+`scripts/regen-og.sh <slug> <updated_at>` does the same, with `WRITE_TOKEN`
+from the environment.
+
 **Rate limit:** KV is cache-first. Crawlers that repeatedly hit `/og/*`
 get the cached PNG after the first render — no per-request puppeteer cost.
 
