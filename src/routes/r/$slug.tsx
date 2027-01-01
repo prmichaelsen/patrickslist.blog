@@ -1,5 +1,5 @@
 import React from 'react'
-import { createFileRoute, Link, notFound } from '@tanstack/react-router'
+import { createFileRoute, Link, notFound, useHydrated, useLocation } from '@tanstack/react-router'
 import { NotFound } from '~/components/NotFound'
 import { CATEGORY_LABELS } from '~/utils/types'
 import type { Recommendation } from '~/utils/types'
@@ -131,6 +131,9 @@ function DetailPage() {
   const { rec, mapsKey } = Route.useLoaderData() as DetailLoaderData
   const { slug }         = Route.useParams()
   const catLabel         = CATEGORY_LABELS[rec.category] ?? rec.category
+  const listFilter       = useLocation({ select: l => l.state.listFilter })
+  // The server cannot see history state, so the first render must not use it.
+  const hydrated         = useHydrated()
 
   return (
     <Layout>
@@ -139,6 +142,7 @@ function DetailPage() {
       {/* Back link */}
       <Link
         to="/"
+        search={(hydrated && listFilter) || {}}
         style={{
           display:     'inline-flex',
           alignItems:  'center',

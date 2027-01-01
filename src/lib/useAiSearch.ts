@@ -38,12 +38,15 @@ export function queryQualifies(q: string): boolean {
 
 const aiCache = new Map<string, AiRec[]>()
 
+/** The query whose AI list was last shown, so coming back to the page shows it again. */
+let lastShown: string | null = null
+
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function useAiSearch(query: string) {
   const [state,        setState]        = useState<AiBadgeState>('idle')
   const [aiRecs,       setAiRecs]       = useState<AiRec[]>([])
-  const [showingQuery, setShowingQuery] = useState<string | null>(null)
+  const [showingQuery, setShowingQuery] = useState<string | null>(lastShown)
 
   const norm    = normalizeQuery(query)
   const showing = showingQuery === norm && state === 'results' && aiRecs.length > 0
@@ -104,7 +107,8 @@ export function useAiSearch(query: string) {
 
   const setShowing = (val: boolean | ((prev: boolean) => boolean)) => {
     const next = typeof val === 'function' ? val(showing) : val
-    setShowingQuery(next ? norm : null)
+    lastShown = next ? norm : null
+    setShowingQuery(lastShown)
   }
 
   return { state, aiRecs, showing, setShowing }

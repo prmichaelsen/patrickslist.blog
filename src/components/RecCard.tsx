@@ -1,5 +1,6 @@
 import React from 'react'
 import { Link } from '@tanstack/react-router'
+import type { ListFilter } from '~/lib/list-filter'
 import type { Recommendation } from '~/utils/types'
 import { CATEGORY_LABELS } from '~/utils/types'
 
@@ -22,13 +23,14 @@ const PIN_SVG = (
   </svg>
 )
 
-export function RecCard({ rec }: { rec: Recommendation }) {
+export function RecCard({ rec, listFilter }: { rec: Recommendation; listFilter: ListFilter }) {
   const catLabel = CATEGORY_LABELS[rec.category] ?? rec.category
 
   return (
     <Link
       to="/r/$slug"
       params={{ slug: rec.slug }}
+      state={{ listFilter }}
       className="rec-card"
     >
       <span className="rec-card-cat">{catLabel}</span>

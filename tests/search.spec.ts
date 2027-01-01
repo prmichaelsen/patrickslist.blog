@@ -235,7 +235,9 @@ const BADGE_PAGE_HTML = `<!DOCTYPE html>
     }
 
     // Simulate badge lifecycle on input
+    let timer
     searchInput.addEventListener('input', () => {
+      clearTimeout(timer) // as useAiSearch does when the query changes
       const val = searchInput.value.trim()
       if (val.length < 3) {
         hideBadge()
@@ -243,7 +245,7 @@ const BADGE_PAGE_HTML = `<!DOCTYPE html>
       }
       showBadge('loading')
       // Simulate async: after 100ms, transition to results/empty
-      setTimeout(() => showBadge('results'), 100)
+      timer = setTimeout(() => showBadge('results'), 100)
     })
   </script>
 </body>
@@ -252,6 +254,8 @@ const BADGE_PAGE_HTML = `<!DOCTYPE html>
 test.describe('AI badge layout invariants', () => {
   test.beforeEach(async ({ page }) => {
     await page.setContent(BADGE_PAGE_HTML)
+    // These tests compare settled positions; a 50 ms wait can land mid-transition.
+    await page.addStyleTag({ content: '#ai-badge-row { transition: none !important }' })
   })
 
   test('badge row is hidden when search box is empty', async ({ page }) => {

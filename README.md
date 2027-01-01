@@ -161,6 +161,10 @@ src/
   index.css       all the CSS
 ```
 
+The home list's search text and category live in the URL
+(`/?q=pizza&category=food`), written by `lib/useListFilter.ts`, so they survive
+Back, a reload and a shared link.
+
 `index.css` is over the 300-line limit on purpose: it is one design-system
 sheet whose rule order matters, and the CSS tests in `tests/` inject it whole.
 Look in `lib/` and `utils/` before writing a helper.

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useMemo } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Layout } from '~/components/Layout'
 import { HomeHero } from '~/components/HomeHero'
@@ -6,7 +6,9 @@ import { SearchControls } from '~/components/SearchControls'
 import { AiBadgeRow } from '~/components/AiBadgeRow'
 import { RecGrid } from '~/components/RecGrid'
 import { buildFuseIndex, matchCount, pickRanked, searchRecs } from '~/lib/search'
+import { readListFilter } from '~/lib/list-filter'
 import { useAiSearch } from '~/lib/useAiSearch'
+import { useListFilter } from '~/lib/useListFilter'
 import { seo, SITE_ORIGIN } from '~/utils/seo'
 import { getHomeDataFn } from '~/utils/serverFns'
 import type { Recommendation } from '~/utils/types'
@@ -21,15 +23,17 @@ export const Route = createFileRoute('/')({
     }),
     links: [{ rel: 'canonical', href: SITE_ORIGIN + '/' }],
   }),
+  validateSearch: readListFilter,
   loader: async () => getHomeDataFn(),
+  // The search box writes to the URL; without this each write would refetch the list.
+  staleTime: 5 * 60_000,
   component: HomePage,
 })
 
 function HomePage() {
   const { recs, cats } = Route.useLoaderData()
 
-  const [q,        setQ]        = useState('')
-  const [category, setCategory] = useState('')
+  const { filter, q, category, setQ, setCategory, flush } = useListFilter()
 
   const fuse = useMemo(() => buildFuseIndex(recs), [recs])
 
@@ -57,6 +61,7 @@ function HomePage() {
       <SearchControls
         q={q}
         onQChange={setQ}
+        onQBlur={flush}
         category={category}
         onCategory={setCategory}
         recs={recs}
@@ -75,6 +80,7 @@ function HomePage() {
       <RecGrid
         recs={displayList}
         query={q}
+        filter={filter}
         aiShowing={aiShowing}
         aiReasonMap={aiReasonMap}
       />
