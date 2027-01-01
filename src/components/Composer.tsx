@@ -6,6 +6,7 @@
 
 import React, { useRef } from 'react'
 import { Send } from 'lucide-react'
+import { useEarlyText } from '~/lib/useEarlyText'
 
 export function Composer({
   value,
@@ -21,6 +22,7 @@ export function Composer({
   style?:   React.CSSProperties
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  useEarlyText(textareaRef, value, onChange)
 
   function handleChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     const ta = e.target

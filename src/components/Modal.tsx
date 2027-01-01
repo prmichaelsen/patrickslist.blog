@@ -14,6 +14,10 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { captureOpener, restoreOpener, inertBackground } from '~/utils/modal-focus'
 
+const FOCUSABLE =
+  'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),' +
+  'textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+
 export interface ModalProps {
   /** Accessible label for the dialog. */
   label: string
@@ -46,18 +50,15 @@ export function Modal({ label, onClose, zIndex = 1000, children }: ModalProps) {
     }
   }, [])
 
-  // Focus management + Escape + focus trap.
+  // Move focus into the dialog once, when it is first drawn (`root` is set).
+  // Not tied to onClose: callers pass a new one each render, and that would
+  // pull focus back to the first control.
   useEffect(() => {
-    const el = ref.current
-    if (!el) return
+    ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
+  }, [root])
 
-    const FOCUSABLE =
-      'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),' +
-      'textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
-
-    // Move focus into the modal.
-    el.querySelectorAll<HTMLElement>(FOCUSABLE)[0]?.focus()
-
+  // Escape + focus trap.
+  useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.preventDefault()

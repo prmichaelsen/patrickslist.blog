@@ -5,17 +5,20 @@
  * When AI results are showing, displays each card's AI reason below it.
  */
 
+import type { ListFilter } from '~/lib/list-filter'
 import type { Recommendation } from '~/utils/types'
 import { RecCard } from '~/components/RecCard'
 
 interface Props {
   recs:        Recommendation[]
   query:       string
+  /** What the list is filtered by, so a place page can link back to it. */
+  filter:      ListFilter
   aiShowing:   boolean
   aiReasonMap: Map<string, string>
 }
 
-export function RecGrid({ recs, query, aiShowing, aiReasonMap }: Props) {
+export function RecGrid({ recs, query, filter, aiShowing, aiReasonMap }: Props) {
   if (recs.length === 0) {
     return (
       <p className="zine-empty">
@@ -28,7 +31,7 @@ export function RecGrid({ recs, query, aiShowing, aiReasonMap }: Props) {
     <div data-testid="results-list" className="rec-card-grid">
       {recs.map(rec => (
         <div key={rec.id} className="card-wrapper">
-          <RecCard rec={rec} />
+          <RecCard rec={rec} listFilter={filter} />
           {aiShowing && aiReasonMap.has(rec.slug) && (
             <p style={{
               margin:     '8px 0 0 4px',

@@ -2,7 +2,7 @@
 // WCAG 2.4.3: the modal gives focus back to its opener and inerts the page.
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Modal } from './Modal'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -57,6 +57,30 @@ describe('Modal focus return', () => {
     act(() => root.render(<Harness open />))
     el.remove()
     expect(() => act(() => root.render(<Harness open={false} />))).not.toThrow()
+  })
+})
+
+describe('Modal keyboard use while its content loads', () => {
+  it('takes focus and closes on Escape with no second render', () => {
+    const onClose = vi.fn()
+    document.getElementById('chip')!.focus()
+    act(() => root.render(<Modal label="Rec" onClose={onClose}><button id="inside">Close</button></Modal>))
+    expect(document.activeElement).toBe(document.getElementById('inside'))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('leaves focus where it is when the parent re-renders with a new onClose', () => {
+    const view = () => (
+      <Modal label="Rec" onClose={() => {}}>
+        <button>Close</button>
+        <a id="link" href="#maps">Maps</a>
+      </Modal>
+    )
+    act(() => root.render(view()))
+    document.getElementById('link')!.focus()
+    act(() => root.render(view()))
+    expect(document.activeElement).toBe(document.getElementById('link'))
   })
 })
 

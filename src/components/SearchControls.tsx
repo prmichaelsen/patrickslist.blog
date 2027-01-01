@@ -2,6 +2,9 @@
  * Home page search bar + category filter row.
  */
 
+import { useRef } from 'react'
+import { MAX_QUERY } from '~/lib/list-filter'
+import { useEarlyText } from '~/lib/useEarlyText'
 import { CATEGORY_LABELS } from '~/utils/types'
 
 interface CategoryCount {
@@ -12,13 +15,17 @@ interface CategoryCount {
 interface Props {
   q:           string
   onQChange:   (q: string) => void
+  onQBlur:     () => void
   category:    string
   onCategory:  (c: string) => void
   recs:        { length: number }
   cats:        CategoryCount[]
 }
 
-export function SearchControls({ q, onQChange, category, onCategory, recs, cats }: Props) {
+export function SearchControls({ q, onQChange, onQBlur, category, onCategory, recs, cats }: Props) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEarlyText(inputRef, q, onQChange)
+
   return (
     <section style={{ display: 'grid', gap: '18px', margin: '8px 0 32px' }}>
       {/* Search */}
@@ -39,9 +46,12 @@ export function SearchControls({ q, onQChange, category, onCategory, recs, cats 
           <path d="m21 21-4.3-4.3" />
         </svg>
         <input
+          ref={inputRef}
           type="search"
           value={q}
           onChange={e => onQChange(e.target.value)}
+          onBlur={onQBlur}
+          maxLength={MAX_QUERY}
           placeholder="search..."
           aria-label="Search recommendations"
           autoComplete="off"
