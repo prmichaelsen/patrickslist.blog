@@ -5,7 +5,7 @@ import { HomeHero } from '~/components/HomeHero'
 import { SearchControls } from '~/components/SearchControls'
 import { AiBadgeRow } from '~/components/AiBadgeRow'
 import { RecGrid } from '~/components/RecGrid'
-import { buildFuseIndex, matchCount, pickRanked, searchRecs } from '~/lib/search'
+import { buildSearchIndex, matchCount, pickRanked, searchRecs } from '~/lib/search'
 import { readListFilter } from '~/lib/list-filter'
 import { useAiSearch } from '~/lib/useAiSearch'
 import { useListFilter } from '~/lib/useListFilter'
@@ -35,7 +35,7 @@ function HomePage() {
 
   const { filter, q, category, setQ, setCategory, flush } = useListFilter()
 
-  const fuse = useMemo(() => buildFuseIndex(recs), [recs])
+  const searchIndex = useMemo(() => buildSearchIndex(recs), [recs])
 
   const { state: aiState, aiRecs, showing: aiShowing, setShowing: setAiShowing } =
     useAiSearch(q)
@@ -43,9 +43,9 @@ function HomePage() {
   const filtered: Recommendation[] = useMemo(() => {
     const catFiltered = category ? recs.filter(r => r.category === category) : recs
     if (!q.trim()) return catFiltered
-    const hits = searchRecs(fuse, q, recs)
+    const hits = searchRecs(searchIndex, q, recs)
     return hits.filter(r => !category || r.category === category)
-  }, [q, category, recs, fuse])
+  }, [q, category, recs, searchIndex])
 
   const aiFiltered: Recommendation[] = React.useMemo(() => {
     if (!aiShowing || aiRecs.length === 0) return []

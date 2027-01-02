@@ -202,7 +202,10 @@ export async function handleOgImage(
     try {
       const page = await browser.newPage()
       await page.setViewport({ width: 1200, height: 630 })
-      await page.goto(renderUrl, { waitUntil: 'networkidle0', timeout: 20_000 })
+      // goto does not throw on an HTTP error, and a screenshot of an error page
+      // would be cached for 30 days.
+      const rendered = await page.goto(renderUrl, { waitUntil: 'networkidle0', timeout: 20_000 })
+      if (!rendered?.ok()) throw new Error(`render page answered ${rendered?.status() ?? 'nothing'}`)
       png = await page.screenshot({ type: 'png' }) as unknown as ArrayBuffer
     } finally {
       await browser.close()

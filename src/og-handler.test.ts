@@ -6,7 +6,10 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import puppeteer from '@cloudflare/puppeteer'
 import { handleOgImage } from './og-handler'
+
+vi.mock('@cloudflare/puppeteer', () => ({ default: { launch: vi.fn() } }))
 
 // Minimal valid 1×1 white PNG for use as the mock static home asset.
 const MOCK_PNG = new Uint8Array([
@@ -117,6 +120,48 @@ describe('/og/r/:slug — KV cache hit', () => {
     expect(res.headers.get('X-OG-Cache')).toBe('HIT')
     // No subrequest needed — KV hit
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+// ── Browser render ────────────────────────────────────────────────────────────
+
+describe('/og/r/:slug — Browser Rendering', () => {
+  const SHOT = new Uint8Array([1, 2, 3])
+
+  async function renderWith(goto: () => Promise<unknown>) {
+    mockStaticFetch()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const close = vi.fn()
+    vi.mocked(puppeteer.launch).mockResolvedValue({
+      newPage: async () => ({ setViewport: vi.fn(), goto, screenshot: async () => SHOT }),
+      close,
+    } as never)
+    const env = makeEnv(true)
+    const url = new URL('https://patrickslist.blog/og/r/cartel')
+    const res = await handleOgImage(new Request(url), url, env, makeCtx())
+    expect(close).toHaveBeenCalledOnce()
+    return { env, res, body: new Uint8Array(await res.arrayBuffer()) }
+  }
+
+  const answer = (status: number) => async () => ({ ok: () => status < 400, status: () => status })
+
+  it('serves and caches the screenshot of a page that answered 200', async () => {
+    const { env, res, body } = await renderWith(answer(200))
+    expect(res.headers.get('X-OG-Cache')).toBe('MISS')
+    expect(body).toEqual(SHOT)
+    expect(env.KV.put).toHaveBeenCalledWith('og:v2:r:cartel:111', SHOT, expect.anything())
+  })
+
+  it.each([
+    ['404', answer(404)],
+    ['500', answer(500)],
+    ['no response', async () => null],
+    ['a navigation error', async () => { throw new Error('timeout') }],
+  ])('serves the home card and caches nothing on %s', async (_name, goto) => {
+    const { env, res, body } = await renderWith(goto)
+    expect(res.headers.get('Content-Type')).toBe('image/png')
+    expect(body).toEqual(MOCK_PNG)
+    expect(env.KV.put).not.toHaveBeenCalled()
   })
 })
 

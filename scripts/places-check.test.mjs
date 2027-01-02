@@ -23,6 +23,7 @@ beforeEach(() => {
   writeFileSync(fake, `#!/usr/bin/env node
 const fs = require('node:fs');
 fs.appendFileSync('calls.jsonl', JSON.stringify(process.argv.slice(2)) + '\\n');
+if (fs.existsSync('fail-on') && process.argv.join(' ').includes(fs.readFileSync('fail-on', 'utf8'))) process.exit(1);
 console.log(JSON.stringify([{ results: [{ slug: 'p', external_url: null, hours_json: null }] }]));
 `);
   chmodSync(fake, 0o755);
@@ -51,6 +52,39 @@ function expectNoMarkers() {
   expect(existsSync(join(dir, 'marker2'))).toBe(false);
 }
 
+const HOURS = '{"mon":"4pm-2am"}';
+const SOURCE = ['--source-url', 'https://x.test/', '--source-excerpt', 'Mon 4pm-2am'];
+
+describe('places-check.mjs writes', () => {
+  it.each([
+    ['set-hours', HOURS, 'hours_json', 'external_url'],
+    ['set-link', 'https://x.test/new', 'external_url', 'hours_json'],
+  ])('%s writes the audit row, then only its own field', (cmd, value, field, other) => {
+    const r = run(cmd, 'p', value, ...SOURCE);
+    expect(r.status, r.stderr).toBe(0);
+    const [, insert, update, ...rest] = sqlCalls();
+    expect(rest).toEqual([]);
+    expect(insert).toMatch(/^INSERT INTO place_audit/);
+    for (const part of [field, value, 'https://x.test/', 'Mon 4pm-2am']) expect(insert).toContain(literal(part));
+    expect(update).toContain(`UPDATE recommendations SET ${field} = ${literal(value)}`);
+    expect(update).toContain("WHERE slug = 'p'");
+    expect(update).not.toContain(other);
+  });
+
+  it('leaves the place alone when the audit row cannot be written', () => {
+    writeFileSync(join(dir, 'fail-on'), 'INSERT INTO place_audit');
+    expect(run('set-hours', 'p', HOURS, ...SOURCE).status).toBe(1);
+    expect(sqlCalls().some((sql) => sql.startsWith('UPDATE'))).toBe(false);
+  });
+
+  it('says to run again when the place could not be changed', () => {
+    writeFileSync(join(dir, 'fail-on'), 'UPDATE recommendations');
+    const r = run('set-hours', 'p', HOURS, ...SOURCE);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('Run the command again');
+  });
+});
+
 describe('places-check.mjs shell safety', () => {
   it('passes shell syntax in an excerpt file to wrangler unchanged', () => {
     writeFileSync(join(dir, 'excerpt.txt'), `${HOSTILE}\n`);
@@ -67,7 +101,7 @@ describe('places-check.mjs shell safety', () => {
     const url = 'https://x.test/`touch marker2`';
     const r = run('set-link', 'p', url, '--source-url', url, '--source-excerpt', HOSTILE);
     expect(r.status, r.stderr).toBe(0);
-    const [, update, insert] = sqlCalls();
+    const [, insert, update] = sqlCalls();
     expect(update).toContain(literal(url));
     expect(insert).toContain(literal(HOSTILE));
     expectNoMarkers();
