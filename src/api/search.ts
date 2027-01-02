@@ -103,12 +103,14 @@ Rules:
     return json({ recs: [], cached: false, error: 'unavailable' }, 503)
   }
 
+  // A truncated reply is paid for too, so it counts toward the monthly cap.
+  await addSpend(env.DB, monthSpendKey(), result.costUsd)
+
   if (result.stopReason === 'max_tokens') {
     console.warn('[search-ai] hit max_tokens — response may be truncated; returning empty')
     return json({ recs: [], cached: false, error: 'truncated' }, 503)
   }
 
-  await addSpend(env.DB, monthSpendKey(), result.costUsd)
   console.log(JSON.stringify({
     event: 'search_ai', query: norm,
     input_tokens: result.inputTokens, output_tokens: result.outputTokens,

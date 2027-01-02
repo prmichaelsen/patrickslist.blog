@@ -132,6 +132,31 @@ function checkWriteArgs(cmd, args) {
   return { ...args, sourceExcerpt };
 }
 
+/** Write one field and its audit row. Returns the audit row's id.
+ * These are two wrangler calls, because --command does not run several
+ * statements reliably (lesson.wrangler-d1-command-no-multistatement~bdf2a026).
+ * The audit row goes first: if the second call fails, the place is unchanged
+ * and running the command again does the write. In the other order a retry sees
+ * "No change" and the source is never recorded. */
+function writeChange({ slug, field, old, value, sourceUrl, sourceExcerpt, local }) {
+  const now = Date.now();
+  const auditId = newId();
+  d1(
+    `INSERT INTO place_audit (id, place, field, old, new, source_url, source_excerpt, fetched_at, written_by, created_at)
+     VALUES (${esc(auditId)}, ${esc(slug)}, ${esc(field)}, ${esc(old)}, ${esc(value)}, ${esc(sourceUrl)}, ${esc(sourceExcerpt)}, ${now}, 'places-check', ${now})`,
+    { local }
+  );
+  try {
+    d1(
+      `UPDATE recommendations SET ${field} = ${esc(value)}, updated_at = ${now} WHERE slug = ${esc(slug)}`,
+      { local }
+    );
+  } catch (err) {
+    throw new Error(`Audit row ${auditId} was written but '${slug}' was not changed. Run the command again.\n${err.message}`);
+  }
+  return auditId;
+}
+
 function cmdSetLink({ slug, value, local, sourceUrl, sourceExcerpt }) {
   // Fetch current value
   const rows = d1(
@@ -149,20 +174,7 @@ function cmdSetLink({ slug, value, local, sourceUrl, sourceExcerpt }) {
     return;
   }
 
-  const now = Date.now();
-  const auditId = newId();
-
-  // Two separate calls — wrangler --command does not support multi-statement SQL
-  // (lesson.wrangler-d1-command-no-multistatement~bdf2a026).
-  d1(
-    `UPDATE recommendations SET external_url = ${esc(value)}, updated_at = ${now} WHERE slug = ${esc(slug)}`,
-    { local }
-  );
-  d1(
-    `INSERT INTO place_audit (id, place, field, old, new, source_url, source_excerpt, fetched_at, written_by, created_at)
-     VALUES (${esc(auditId)}, ${esc(slug)}, 'external_url', ${esc(old)}, ${esc(value)}, ${esc(sourceUrl)}, ${esc(sourceExcerpt)}, ${now}, 'places-check', ${now})`,
-    { local }
-  );
+  const auditId = writeChange({ slug, field: 'external_url', old, value, sourceUrl, sourceExcerpt, local });
   console.log(`set-link: '${slug}' external_url updated`);
   console.log(`  old: ${old}`);
   console.log(`  new: ${value}`);
@@ -187,20 +199,7 @@ function cmdSetHours({ slug, value, local, sourceUrl, sourceExcerpt }) {
     return;
   }
 
-  const now = Date.now();
-  const auditId = newId();
-
-  // Two separate calls — wrangler --command does not support multi-statement SQL
-  // (lesson.wrangler-d1-command-no-multistatement~bdf2a026).
-  d1(
-    `UPDATE recommendations SET hours_json = ${esc(normalized)}, updated_at = ${now} WHERE slug = ${esc(slug)}`,
-    { local }
-  );
-  d1(
-    `INSERT INTO place_audit (id, place, field, old, new, source_url, source_excerpt, fetched_at, written_by, created_at)
-     VALUES (${esc(auditId)}, ${esc(slug)}, 'hours_json', ${esc(old)}, ${esc(normalized)}, ${esc(sourceUrl)}, ${esc(sourceExcerpt)}, ${now}, 'places-check', ${now})`,
-    { local }
-  );
+  const auditId = writeChange({ slug, field: 'hours_json', old, value: normalized, sourceUrl, sourceExcerpt, local });
   console.log(`set-hours: '${slug}' hours_json updated`);
   console.log(`  old: ${old}`);
   console.log(`  new: ${normalized}`);

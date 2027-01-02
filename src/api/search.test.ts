@@ -100,13 +100,15 @@ describe('handleSearchAi', () => {
     expect(KV.puts.filter(p => !p.key.startsWith('search:rl:'))).toHaveLength(0)
   })
 
-  it('503 truncated on stop_reason max_tokens; nothing cached', async () => {
-    const { env, KV } = makeEnv()
+  it('503 truncated on stop_reason max_tokens; nothing cached, cost recorded', async () => {
+    const { env, KV, DB } = makeEnv()
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     stubFetch(gatewayReply('{"recs":[{"slug":"cart', { stop: 'max_tokens' }))
     const res = await handleSearchAi(post({ query: 'coffee' }), env)
     expect(res.status).toBe(503)
     expect((await res.json() as { error: string }).error).toBe('truncated')
+    expect(Object.values(DB.spend)).toEqual([expect.any(Number)])
+    expect(Object.values(DB.spend)[0]).toBeGreaterThan(0)
     expect(KV.puts.filter(p => !p.key.startsWith('search:rl:'))).toHaveLength(0)
   })
 

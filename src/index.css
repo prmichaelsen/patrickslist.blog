@@ -559,6 +559,8 @@ button {
   color: var(--muted);
   transform: rotate(-2deg);
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   margin-top: 40px;
 }
 

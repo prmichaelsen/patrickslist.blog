@@ -99,7 +99,8 @@ Columns: `id` (ULID-like), `place` (slug), `field`
 `created_at`.
 
 `scripts/places-check.mjs` is the **only write path** for the checker.
-It updates D1, then writes the audit row (two separate calls).
+It writes the audit row, then the place (two separate calls). If the second
+call fails, the place is unchanged: run the command again.
 
 **Prerequisites:** `wrangler` on `PATH`; Cloudflare credentials in env
 (`CLOUDFLARE_API_KEY` + `CLOUDFLARE_EMAIL`) or via `wrangler login`.
@@ -164,6 +165,10 @@ src/
 The home list's search text and category live in the URL
 (`/?q=pizza&category=food`), written by `lib/useListFilter.ts`, so they survive
 Back, a reload and a shared link.
+
+In that search, typed words of five letters or more may be misspelled, shorter
+words must appear as typed, and synonyms must appear as whole words
+(`lib/search.ts`).
 
 `index.css` is over the 300-line limit on purpose: it is one design-system
 sheet whose rule order matters, and the CSS tests in `tests/` inject it whole.

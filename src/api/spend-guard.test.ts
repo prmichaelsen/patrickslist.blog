@@ -1,30 +1,12 @@
 // @vitest-environment node
 /** Spend counters and the monthly cap, run against real SQLite with the real migration. */
 
-import { readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 import { describe, it, expect, vi } from 'vitest'
 import { monthlyCapUsd, checkMonthlyBudget, getSpend, addSpend, monthSpendKey } from './spend-guard'
 import { DEFAULT_MONTHLY_CAP } from './constants'
+import { sqliteD1 as migratedD1 } from '~/test-sqlite-d1'
 
-const MIGRATION = readFileSync('migrations/0012_ai_spend.sql', 'utf8')
-
-/** The part of D1 the spend counters use, over an in-memory SQLite database. */
-function sqliteD1(): D1Database {
-  const db = new DatabaseSync(':memory:')
-  db.exec(MIGRATION)
-  return {
-    prepare: (sql: string) => {
-      let args: Array<string | number> = []
-      const stmt = {
-        bind: (...a: Array<string | number>) => { args = a; return stmt },
-        first: async () => db.prepare(sql).get(...args) ?? null,
-        run: async () => db.prepare(sql).run(...args),
-      }
-      return stmt
-    },
-  } as unknown as D1Database
-}
+const sqliteD1 = () => migratedD1(['0012_ai_spend.sql'])
 
 describe('addSpend + getSpend', () => {
   it('starts at 0 for a key with no row', async () => {
